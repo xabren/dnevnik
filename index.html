@@ -334,7 +334,7 @@ function derive(list){
   const team = new Map(), stad = new Map(), seas = new Map(), out = [];
   list.forEach((m,i) => {
     const sk = seasonOf(m.date).label, sn = (seas.get(sk)||0)+1; seas.set(sk,sn);
-    const hk = norm(m.home), ak = norm(m.away), st = norm(m.stadium);
+    const hk = canon('team',m.home).key, ak = canon('team',m.away).key, st = canon('stadium',m.stadium).key;
     let hn=0, an=0, stn=0;
     if (hk){ hn=(team.get(hk)||0)+1; team.set(hk,hn); }
     if (ak){ an=(team.get(ak)||0)+1; team.set(ak,an); }
@@ -870,9 +870,9 @@ function matchCard(r, demo){
       h('div',{class:'slot'},crest(m.home)),
       h('div',{class:'m-center'},
         h('div',{class:'teams'},
-          h('div',{class:'team home'},m.home||'—',cnt(r.hn,m.home)),
+          h('div',{class:'team home'},m.home?dn(m.home):'—',cnt(r.hn,m.home)),
           h('div',{class:'score'},m.score||'–'),
-          h('div',{class:'team'},cnt(r.an,m.away),m.away||'—')),
+          h('div',{class:'team'},cnt(r.an,m.away),m.away?dn(m.away):'—')),
         meta ? h('div',{class:'m-meta'},meta) : null,
         where.length ? h('div',{class:'m-where'},full(where.join(', ')),m.stadium?cnt(r.stn,m.stadium):null) : null),
       h('div',{class:'slot'},crest(m.away))),
@@ -943,7 +943,8 @@ function renderStats(){
 /* ---------- team pages ---------- */
 const DERBY = { 'цска':['говедо сф'], 'говедо сф':['цска'] };
 const ALIAS = {};
-const dn = name => ALIAS[norm(name)] || String(name||'');
+/* името на отбора във всички изгледи е обединеното; в данните остава както е записано */
+const dn = name => canon('team',name).name;
 /* Обединени имена за общата статистика. Всеки мач пази името си както е записано;
    тук само се казва кои имена се броят заедно. Ключът е малкими букви. */
 const TOUR_LEAGUE = 'Първенство (А група / Първа лига / efbet Лига)';
@@ -1177,7 +1178,7 @@ function renderTeam(){
       h('div',{class:'kv'},h('span',null,'Мачове'),h('b',null,o.n+': '+o.w+'П '+o.d+'Р '+o.l+'З, голове '+o.gf+':'+o.ga),
         bigW?h('span',null,'Най-голяма победа'):null,bigW?h('b',null,fmtDate(bigW.m.date)+' · '+dn(bigW.m.home)+' '+bigW.m.score+' '+dn(bigW.m.away)):null,
         bigL?h('span',null,'Най-голяма загуба'):null,bigL?h('b',null,fmtDate(bigL.m.date)+' · '+dn(bigL.m.home)+' '+bigL.m.score+' '+dn(bigL.m.away)):null),
-      h('div',{style:'margin-top:10px'},derby.slice().reverse().map(miniRow))));
+      h('div',{class:'scroll10',style:'margin-top:10px'},derby.slice().reverse().map(miniRow))));
   }
   const byStad = groupBy(games, g=>canon('stadium',g.m.stadium).key, g=>canon('stadium',g.m.stadium).name).sort((a,b)=>b.list.length-a.list.length||a.name.localeCompare(b.name,'bg'));
   if (byStad.length) box.append(h('section',{class:'panel'},h('h3',null,'Стадиони'),recTable('Стадион',byStad)));
@@ -1258,7 +1259,7 @@ function renderScorers(){
       if (S.scOpen!==norm(e.name)) return [tr];
       const det = h('tr',null,h('td',{colspan:String(head.length),style:'text-align:left'},
         [...e.games.values()].sort((a,b)=>a.m.date<b.m.date?-1:1).map(g=>h('div',{class:'mini'},h('span',null,fmtDate(g.m.date)),
-          h('span',null,h('span',{class:'sc'},g.m.home+' '+g.m.score+' '+g.m.away),h('small',{class:'hint'},' · '+g.mins.map(x=>x?x+"'":'').filter(Boolean).join(', '))),
+          h('span',null,h('span',{class:'sc'},dn(g.m.home)+' '+g.m.score+' '+dn(g.m.away)),h('small',{class:'hint'},' · '+g.mins.map(x=>x?x+"'":'').filter(Boolean).join(', '))),
           h('button',{class:'link',type:'button',onclick:ev=>{ ev.stopPropagation(); openInDiary(g.m); }},'Подробности')))));
       return [tr,det];
     }))))));
