@@ -1231,6 +1231,22 @@ function scorerRanking(rows, teamKey){
   const list = [...mp.values()].map(e => Object.assign(e,{ total:e.n+e.hand })).sort((a,b)=>b.total-a.total||b.n-a.n||a.name.localeCompare(b.name,'bg'));
   return { list, unknown, withData };
 }
+function openScorer(e){
+  const prev = document.activeElement;
+  function close(){ ov.remove(); document.removeEventListener('keydown',onKey); if (prev && prev.focus) prev.focus(); }
+  function onKey(ev){ if (ev.key==='Escape') close(); }
+  const games = [...e.games.values()].sort((a,b)=>a.m.date<b.m.date?-1:1);
+  const dlg = h('div',{class:'dialog',role:'dialog','aria-modal':'true','aria-label':e.name},
+    h('h2',null,e.name),
+    h('p',{class:'hint'},e.total+' гола в '+e.games.size+' мача'+(e.pens?', от тях '+e.pens+' дузпи':'')+'.'),
+    h('div',{class:'scroll10'},games.map(g=>h('div',{class:'mini'},h('span',null,fmtDate(g.m.date)),
+      h('span',null,h('span',{class:'sc'},dn(g.m.home)+' '+g.m.score+' '+dn(g.m.away)),h('small',{class:'hint'},' · '+g.mins.map(x=>x?x+"'":'').filter(Boolean).join(', '))),
+      h('button',{class:'link',type:'button',onclick:()=>{ close(); openInDiary(g.m); }},'Подробности')))),
+    h('div',{class:'dacts'},h('button',{class:'btn',type:'button',onclick:close},'Затвори')));
+  const ov = h('div',{class:'overlay',onmousedown:ev=>{ if(ev.target===ov) close(); }},dlg);
+  document.body.append(ov); document.addEventListener('keydown',onKey);
+  const cb = dlg.querySelector('.dacts .btn'); if (cb) cb.focus();
+}
 function renderScorers(){
   if (!ui.scorers) return;
   const box = ui.scorers; box.replaceChildren();
@@ -1253,15 +1269,9 @@ function renderScorers(){
   box.append(h('section',{class:'panel'},h('div',{class:'scroll10'},h('table',{class:'tbl sc'},
     h('thead',null,h('tr',null,head.map(x=>h('th',null,x)))),
     h('tbody',null,R.list.flatMap((e,i) => {
-      const tr = h('tr',{class:'click',onclick:()=>{ S.scOpen = S.scOpen===norm(e.name)?null:norm(e.name); renderScorers(); }},
+      return [h('tr',{class:'click',tabindex:'0',onclick:()=>openScorer(e),onkeydown:ev=>{ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); openScorer(e); } }},
         h('td',null,String(i+1)),h('td',{class:'name'},e.name),h('td',null,h('b',null,String(e.total))),h('td',null,String(e.games.size)),h('td',null,String(e.pens)),
-        hasHand?h('td',null,String(e.n)):null,hasHand?h('td',null,String(e.hand)):null);
-      if (S.scOpen!==norm(e.name)) return [tr];
-      const det = h('tr',null,h('td',{colspan:String(head.length),style:'text-align:left'},
-        [...e.games.values()].sort((a,b)=>a.m.date<b.m.date?-1:1).map(g=>h('div',{class:'mini'},h('span',null,fmtDate(g.m.date)),
-          h('span',null,h('span',{class:'sc'},dn(g.m.home)+' '+g.m.score+' '+dn(g.m.away)),h('small',{class:'hint'},' · '+g.mins.map(x=>x?x+"'":'').filter(Boolean).join(', '))),
-          h('button',{class:'link',type:'button',onclick:ev=>{ ev.stopPropagation(); openInDiary(g.m); }},'Подробности')))));
-      return [tr,det];
+        hasHand?h('td',null,String(e.n)):null,hasHand?h('td',null,String(e.hand)):null)];
     }))))));
 }
 
