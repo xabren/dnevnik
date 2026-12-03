@@ -1170,7 +1170,7 @@ function renderTeam(){
   box.append(h('section',{class:'panel'},h('h3',null,'Съперници, най-често срещани'),recTable('Съперник',byOpp)));
   const derby = games.filter(g=>g.derby);
   if (derby.length){
-    const o = rec(derby), name = dn(derby[0].opp);
+    const o = rec(derby), name = canon('team',derby[0].opp).name;
     const bigW = derby.filter(g=>g.res==='W').sort((a,b)=>(b.gf-b.ga)-(a.gf-a.ga))[0];
     const bigL = derby.filter(g=>g.res==='L').sort((a,b)=>(b.ga-b.gf)-(a.ga-a.gf))[0];
     box.append(h('section',{class:'panel'},h('h3',null,derbyTitle+name),
