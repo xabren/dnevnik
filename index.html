@@ -271,6 +271,10 @@ function clean(m){
   const o = { id: String(m.id||('m'+Date.now().toString(36)+Math.random().toString(36).slice(2,7))), date, t: Number(m.t)||0 };
   for (const k of FIELD_KEYS) if (k!=='date') o[k] = String(m[k]==null ? '' : m[k]).slice(0,4000);
   o.photos = String(m.photos==null ? '' : m.photos).slice(0,1500);
+  if (m.x && typeof m.x==='object'){
+    const x = {}; Object.keys(m.x).slice(0,40).forEach(k => { x[String(k).slice(0,100)] = String(m.x[k]==null?'':m.x[k]).slice(0,4000); });
+    if (Object.keys(x).length) o.x = x;
+  }
   return o;
 }
 const photoRefs = m => String((m&&m.photos)||'').split('|').map(x=>x.trim()).filter(Boolean).slice(0,3);
@@ -649,7 +653,7 @@ const Store = {
 };
 
 function loadFromCSV(text){
-  const res = matchesFromCSV(text,'f');
+  const res = matchesFromCSV(text,'f',true);
   if (res.err) throw new Error(res.err);
   S.docs = new Map();
   res.list.forEach(m => { const id = docIdOf(m.date); S.docs.set(id,(S.docs.get(id)||[]).concat([m])); });
@@ -939,9 +943,11 @@ const dn = name => ALIAS[norm(name)] || String(name||'');
 /* Обединени имена за общата статистика. Всеки мач пази името си както е записано;
    тук само се казва кои имена се броят заедно. Ключът е малкими букви. */
 const TOUR_LEAGUE = 'Първенство (А група / Първа лига / efbet Лига)';
+const TOUR_SECOND = 'Втора лига (Б група / Втора лига)';
+const TOUR_UCL = 'Шампионска лига (КЕШ)';
 const ALIASES = {
-  stadium: { 'народна армия':'Българска армия', 'славия':'Александър Шаламанов', 'герена':'Георги Аспарухов' },
-  tour: { 'а група':TOUR_LEAGUE, 'първа лига':TOUR_LEAGUE, 'efbet лига':TOUR_LEAGUE },
+  stadium: { 'народна армия':'Българска армия', 'славия':'Александър Шаламанов', 'герена':'Георги Аспарухов', 'лудогорец арена':'Хювефарма Арена', 'джузепе меаца':'Сан Сиро' },
+  tour: { 'а група':TOUR_LEAGUE, 'първа лига':TOUR_LEAGUE, 'efbet лига':TOUR_LEAGUE, 'б група':TOUR_SECOND, 'втора лига':TOUR_SECOND, 'кеш':TOUR_UCL, 'шампионска лига':TOUR_UCL },
   team: {}
 };
 function canon(kind, v){
@@ -1317,9 +1323,13 @@ const CSV_HEAD = ['Дата','Надпревара / турнир','Етап / �
 const CSV_KEYS = ['date','tour','round','home','away','score','extra','first','stadium','city','country','with','notes','lineups','scorers','photos'];
 function toCSV(){
   const q = v => { v=String(v==null?'':v); return /[;"\r\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; };
-  const lines = [CSV_HEAD.map(q).join(';')];
-  realList().forEach(m => lines.push(CSV_KEYS.map(k => q(k==='date'?fmtDate(m.date):m[k])).join(';')));
-  return '﻿'+lines.join('\r\n');
+  const list = realList();
+  const cols = FILE_COLS ? FILE_COLS.slice() : [];
+  CSV_KEYS.forEach((k,i) => { if (!cols.some(c=>c.key===k)) cols.push({key:k,head:CSV_HEAD[i]}); });
+  list.forEach(m => Object.keys(m.x||{}).forEach(hd => { if (!cols.some(c=>c.x===hd)) cols.push({x:hd}); }));
+  const lines = [cols.map(c => q(c.key ? (c.head || CSV_HEAD[CSV_KEYS.indexOf(c.key)]) : c.x)).join(';')];
+  list.forEach(m => lines.push(cols.map(c => q(c.key ? (c.key==='date' ? fmtDate(m.date) : m[c.key]) : (m.x && m.x[c.x]))).join(';')));
+  return '\ufeff'+lines.join('\r\n');
 }
 function parseCSV(text){
   text = text.replace(/^﻿/,'');
@@ -1339,7 +1349,9 @@ function parseCSV(text){
   return rows;
 }
 const HEAD_MAP = [['date',['дата']],['tour',['турнир','надпревара']],['round',['етап','кръг']],['home',['домакин']],['away',['гост']],['score',['резултат']],['extra',['продължения','дузпи']],['first',['първа среща','реванш']],['stadium',['стадион']],['city',['град']],['country',['държава']],['with',['с кого']],['notes',['любопитни','спомен','факти']],['lineups',['състав']],['scorers',['голмайстор']],['photos',['снимк']]];
-function matchesFromCSV(text, prefix){
+/* Подредба на колоните във файла (за да не се губят колоните, които страницата не показва: публика, № в тетрадката, бележки и т.н.). */
+let FILE_COLS = null;
+function matchesFromCSV(text, prefix, remember){
   const rows = parseCSV(text).filter(r => r.some(x=>String(x).trim()));
   if (rows.length<2) return { list:[], bad:0 };
   const idx = {};
@@ -1348,10 +1360,17 @@ function matchesFromCSV(text, prefix){
     for (const [k,words] of HEAD_MAP){ if (idx[k]==null && words.some(w=>t.includes(w))){ idx[k]=i; break; } }
   });
   if (idx.date==null) return { err:'Не намирам колона „Дата“ в първия ред на файла.' };
+  const mapped = new Set(Object.values(idx));
+  const extraCols = []; rows[0].forEach((hd,i) => { if (!mapped.has(i) && String(hd).trim()) extraCols.push([i,String(hd).trim()]); });
+  if (remember){
+    const keyAt = {}; Object.keys(idx).forEach(k => { keyAt[idx[k]] = k; });
+    FILE_COLS = rows[0].map((hd,i) => keyAt[i] ? {key:keyAt[i],head:String(hd).trim()} : (String(hd).trim() ? {x:String(hd).trim()} : null)).filter(Boolean);
+  }
   const list = []; let bad = 0;
   rows.slice(1).forEach((r,n) => {
     const get = k => idx[k]==null ? '' : String(r[idx[k]]==null?'':r[idx[k]]).trim();
-    const m = clean({ id:prefix+n, t:n, date:parseDate(get('date')), tour:get('tour'),round:get('round'),home:get('home'),away:get('away'),score:get('score'),extra:get('extra'),first:get('first'),stadium:get('stadium'),city:get('city'),country:get('country'),with:get('with'),notes:get('notes'),lineups:get('lineups'),scorers:get('scorers'),photos:get('photos') });
+    const m = clean({ id:prefix+n, t:n, date:parseDate(get('date')), tour:get('tour'),round:get('round'),home:get('home'),away:get('away'),score:get('score'),extra:get('extra'),first:get('first'),stadium:get('stadium'),city:get('city'),country:get('country'),with:get('with'),notes:get('notes'),lineups:get('lineups'),scorers:get('scorers'),photos:get('photos'),
+      x:Object.fromEntries(extraCols.map(([i,hd]) => [hd, String(r[i]==null?'':r[i]).trim()]).filter(e=>e[1]!=='')) });
     if (!m || (!m.home && !m.away)){ bad++; return; }
     list.push(m);
   });
