@@ -175,6 +175,10 @@ img.crest.plate{border-radius:50%;padding:7%;box-sizing:border-box;background:ra
 .fx.future{color:var(--muted)}
 .fx.seen{background:var(--soft)}
 .tbl.sc td.name{font-weight:600}
+/* големите таблици показват около 10 реда, останалото се скролва */
+.scroll10{max-height:372px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.scroll10 .tbl th{position:sticky;top:0;background:var(--surface);z-index:1}
+.scroll10.bars{max-height:318px;padding-right:6px}
 @media (max-width:700px){.tiles.t5{grid-template-columns:repeat(3,1fr)}.mini{grid-template-columns:70px minmax(0,1fr)}.mini button{grid-column:1/-1;justify-self:start}}
 </style>
 </head>
@@ -910,7 +914,7 @@ function top(map, n){ return [...map.values()].sort((a,b)=>b.n-a.n || a.name.loc
 function bars(items, empty){
   if (!items.length) return h('p',{class:'hint'},empty||'Още няма данни.');
   const mx = Math.max(...items.map(i=>i.n));
-  return h('div',null,items.map(i=>h('div',{class:'brow'},h('span',null,i.name),h('div',{class:'track'},h('div',{class:'fill',style:'width:'+Math.round(i.n/mx*100)+'%'})),h('b',null,i.n))));
+  return h('div',{class:'scroll10 bars'},items.map(i=>h('div',{class:'brow'},h('span',null,i.name),h('div',{class:'track'},h('div',{class:'fill',style:'width:'+Math.round(i.n/mx*100)+'%'})),h('b',null,i.n))));
 }
 function tally(rows, pick, kind){
   const mp = new Map();
@@ -926,11 +930,11 @@ function renderStats(){
   const perSeason = [...seasons.values()].sort((a,b)=>a.name<b.name?-1:1);
   ui.stats.append(
     h('div',{class:'cols'},
-      h('section',{class:'panel'},h('h3',null,'Най-посещавани стадиони'),bars(top(tally(rows,r=>[r.m.stadium],'stadium'),12))),
-      h('section',{class:'panel'},h('h3',null,'Най-гледани отбори'),bars(top(tally(rows,r=>[r.m.home,r.m.away],'team'),12)))),
+      h('section',{class:'panel'},h('h3',null,'Най-посещавани стадиони'),bars(top(tally(rows,r=>[r.m.stadium],'stadium'),1e6))),
+      h('section',{class:'panel'},h('h3',null,'Най-гледани отбори'),bars(top(tally(rows,r=>[r.m.home,r.m.away],'team'),1e6)))),
     h('div',{class:'cols'},
-      h('section',{class:'panel'},h('h3',null,'Държави'),bars(top(tally(rows,r=>[r.m.country]),12))),
-      h('section',{class:'panel'},h('h3',null,'Надпревари'),bars(top(tally(rows,r=>[r.m.tour],'tour'),12)))),
+      h('section',{class:'panel'},h('h3',null,'Държави'),bars(top(tally(rows,r=>[r.m.country]),1e6))),
+      h('section',{class:'panel'},h('h3',null,'Надпревари'),bars(top(tally(rows,r=>[r.m.tour],'tour'),1e6)))),
     h('section',{class:'panel'},h('h3',null,'Мачове по сезони'),bars(perSeason))
   );
 }
@@ -1084,14 +1088,14 @@ function rec(list){
   return o;
 }
 function recTable(first, items, onclick){
-  return h('table',{class:'tbl'},
+  return h('div',{class:'scroll10'},h('table',{class:'tbl'},
     h('thead',null,h('tr',null,[first,'М','П','Р','З','Голове'].map(x=>h('th',null,x)))),
     h('tbody',null,items.map(it => {
       const o = rec(it.list);
       const tr = h('tr',{class:onclick?'click':''},h('td',null,it.name),h('td',null,String(o.n)),h('td',null,String(o.w)),h('td',null,String(o.d)),h('td',null,String(o.l)),h('td',null,o.gf+':'+o.ga));
       if (onclick) tr.addEventListener('click',()=>onclick(it));
       return tr;
-    })));
+    }))));
 }
 function groupBy(games, keyFn, nameFn){
   const mp = new Map();
@@ -1161,9 +1165,9 @@ function renderTeam(){
   box.append(h('section',{class:'panel'},h('h3',null,'По сезони'),recTable('Сезон',bySeason,it=>{ S.tSeason = S.tSeason===it.name?'':it.name; showSeason(); }),h('p',{class:'hint'},'Натисни сезон, за да видиш мачовете му.'),seasonBox));
   showSeason();
   const byTour = groupBy(games, g=>tourGroup(g.m.tour)).sort((a,b)=>b.list.length-a.list.length);
-  box.append(h('section',{class:'panel'},h('h3',null,'По надпревари'),recTable('Надпревара',byTour.slice(0,12))));
+  box.append(h('section',{class:'panel'},h('h3',null,'По надпревари'),recTable('Надпревара',byTour)));
   const byOpp = groupBy(games, g=>g.oppKey, g=>canon('team',g.opp).name).sort((a,b)=>b.list.length-a.list.length||a.name.localeCompare(b.name,'bg'));
-  box.append(h('section',{class:'panel'},h('h3',null,'Съперници, най-често срещани'),recTable('Съперник',byOpp.slice(0,10))));
+  box.append(h('section',{class:'panel'},h('h3',null,'Съперници, най-често срещани'),recTable('Съперник',byOpp)));
   const derby = games.filter(g=>g.derby);
   if (derby.length){
     const o = rec(derby), name = dn(derby[0].opp);
@@ -1176,9 +1180,9 @@ function renderTeam(){
       h('div',{style:'margin-top:10px'},derby.slice().reverse().map(miniRow))));
   }
   const byStad = groupBy(games, g=>canon('stadium',g.m.stadium).key, g=>canon('stadium',g.m.stadium).name).sort((a,b)=>b.list.length-a.list.length||a.name.localeCompare(b.name,'bg'));
-  if (byStad.length) box.append(h('section',{class:'panel'},h('h3',null,'Стадиони'),recTable('Стадион',byStad.slice(0,8))));
+  if (byStad.length) box.append(h('section',{class:'panel'},h('h3',null,'Стадиони'),recTable('Стадион',byStad)));
   const abroad = tally(games.filter(g=>g.m.country && norm(g.m.country)!=='българия'), g=>[g.m.country]);
-  if (abroad.size) box.append(h('section',{class:'panel'},h('h3',null,'Мачове в чужбина'),bars(top(abroad,10))));
+  if (abroad.size) box.append(h('section',{class:'panel'},h('h3',null,'Мачове в чужбина'),bars(top(abroad,1e6))));
   const bigWin = games.filter(g=>g.res==='W').sort((a,b)=>(b.gf-b.ga)-(a.gf-a.ga)||b.gf-a.gf)[0];
   const bigLoss = games.filter(g=>g.res==='L').sort((a,b)=>(b.ga-b.gf)-(a.ga-a.gf)||b.ga-a.ga)[0];
   const goals = games.slice().sort((a,b)=>b.total-a.total)[0];
@@ -1202,7 +1206,7 @@ function renderTeam(){
       h('button',{class:'link',type:'button',onclick:()=>openInDiary(m)},'Отвори в дневника'));
   })));
   const comp = tally(games, g=>String(g.m.with||'').split(/[,;]/).map(x=>x.trim()).filter(Boolean));
-  if (comp.size) box.append(h('section',{class:'panel'},h('h3',null,'С кого е гледан'),bars(top(comp,8))));
+  if (comp.size) box.append(h('section',{class:'panel'},h('h3',null,'С кого е гледан'),bars(top(comp,1e6))));
 }
 
 /* ---------- scorers ranking ---------- */
@@ -1245,7 +1249,7 @@ function renderScorers(){
   box.append(h('p',{class:'hint'},'Колко гола е вкарал всеки играч за '+teams.get(S.scTeam)+' в мачовете, които Иво е гледал на живо. Автоголовете не се броят. Преброени са '+R.withData+' мача с попълнени голмайстори.'+(R.unknown?' '+R.unknown+' гола не могат да се отнесат към отбор (липсва резултат пред гола или отбор в скоби).':'')));
   if (!R.list.length){ box.append(h('p',{class:'note'},'Няма гол за този отбор.')); return; }
   const head = ['#','Играч','Голове','Мачове с гол','Дузпи'].concat(hasHand?['От дневника','Преди дневника']:[]);
-  box.append(h('section',{class:'panel'},h('table',{class:'tbl sc'},
+  box.append(h('section',{class:'panel'},h('div',{class:'scroll10'},h('table',{class:'tbl sc'},
     h('thead',null,h('tr',null,head.map(x=>h('th',null,x)))),
     h('tbody',null,R.list.flatMap((e,i) => {
       const tr = h('tr',{class:'click',onclick:()=>{ S.scOpen = S.scOpen===norm(e.name)?null:norm(e.name); renderScorers(); }},
@@ -1257,7 +1261,7 @@ function renderScorers(){
           h('span',null,h('span',{class:'sc'},g.m.home+' '+g.m.score+' '+g.m.away),h('small',{class:'hint'},' · '+g.mins.map(x=>x?x+"'":'').filter(Boolean).join(', '))),
           h('button',{class:'link',type:'button',onclick:ev=>{ ev.stopPropagation(); openInDiary(g.m); }},'Подробности')))));
       return [tr,det];
-    })))));
+    }))))));
 }
 
 /* ---------- new season: checklist ---------- */
