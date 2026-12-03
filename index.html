@@ -281,7 +281,8 @@ function clean(m){
   }
   return o;
 }
-const photoRefs = m => String((m&&m.photos)||'').split('|').map(x=>x.trim()).filter(Boolean).slice(0,3);
+const MAX_PHOTOS = 10;
+const photoRefs = m => String((m&&m.photos)||'').split('|').map(x=>x.trim()).filter(Boolean).slice(0,MAX_PHOTOS);
 
 /* ---------- state ---------- */
 let DB = null, UID = null, unsub = null, loadTimer = null, logosLoadedDb = false, inflight = 0, stash = null;
@@ -1357,10 +1358,10 @@ function openForm(m, draft){
         drawPh();
       }},'×'));
     });
-    if (photos.length<3){
+    if (photos.length<MAX_PHOTOS){
       const fi = h('input',{type:'file',accept:'image/*',multiple:true,class:'sr',id:'fm-photo'});
       fi.addEventListener('change', async () => {
-        const files = [...(fi.files||[])].slice(0,3-photos.length);
+        const files = [...(fi.files||[])].slice(0,MAX_PHOTOS-photos.length);
         for (const f of files){
           pending++; err.textContent = '';
           try{ const ref = await Store.photoPut(await makePhoto(f)); photos.push(ref); added.push(ref); }
@@ -1370,7 +1371,7 @@ function openForm(m, draft){
       });
       kids.push(h('label',{class:'ph-add',for:'fm-photo'},'+ Снимка',fi));
     }
-    phBox.replaceChildren(h('label',null,'Снимки от мача (до 3)'),h('div',{class:'photos'},kids));
+    phBox.replaceChildren(h('label',null,'Снимки от мача (до '+MAX_PHOTOS+')'),h('div',{class:'photos'},kids));
   }
   function close(){ if (!saved) added.forEach(r => Store.photoDel(r)); box.replaceChildren(); document.removeEventListener('keydown',onKey); document.getElementById('add').focus(); }
   function onKey(e){ if (e.key==='Escape') close(); }
