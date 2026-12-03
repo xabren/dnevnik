@@ -937,7 +937,7 @@ function renderStats(){
 
 
 /* ---------- team pages ---------- */
-const DERBY = { 'цска':['говедо сф','левски сф'], 'говедо сф':['цска'], 'левски сф':['цска'] };
+const DERBY = { 'цска':['говедо сф','левски софия'], 'говедо сф':['цска'], 'левски софия':['цска'] };
 const ALIAS = {};
 const dn = name => ALIAS[norm(name)] || String(name||'');
 /* Обединени имена за общата статистика. Всеки мач пази името си както е записано;
@@ -946,9 +946,69 @@ const TOUR_LEAGUE = 'Първенство (А група / Първа лига /
 const TOUR_SECOND = 'Втора лига (Б група / Втора лига)';
 const TOUR_UCL = 'Шампионска лига (КЕШ)';
 const ALIASES = {
-  stadium: { 'народна армия':'Българска армия', 'славия':'Александър Шаламанов', 'герена':'Георги Аспарухов', 'лудогорец арена':'Хювефарма Арена', 'джузепе меаца':'Сан Сиро' },
-  tour: { 'а група':TOUR_LEAGUE, 'първа лига':TOUR_LEAGUE, 'efbet лига':TOUR_LEAGUE, 'б група':TOUR_SECOND, 'втора лига':TOUR_SECOND, 'кеш':TOUR_UCL, 'шампионска лига':TOUR_UCL },
-  team: {}
+  team: {
+    'ботев пд':'Ботев Пловдив',
+    'локомотив пд':'Локомотив Пловдив',
+    'локомотив сф':'Локомотив София',
+    'септември сф':'Септември София',
+    'славия':'Славия София',
+    'левски':'Левски София',
+    'берое':'Берое Стара Загора',
+    'беласица':'Беласица Петрич',
+    'добруджа':'Добруджа Добрич',
+    'етър':'Етър Велико Търново',
+    'литекс':'Литекс Ловеч',
+    'марек':'Марек Дупница',
+    'миньор пк':'Миньор Перник',
+    'рилски спортист':'Рилски спортист Самоков',
+    'хебър':'Хебър Пазарджик',
+    'черно море':'Черно море Варна',
+    'янтра':'Янтра Габрово',
+    'светкавица':'Светкавица Търговище',
+    'партизан':'Партизан Белград',
+    'цървена звезда':'Цървена звезда Белград',
+    'цървена звезда югославия':'Цървена звезда Белград',
+    'стяуа':'Стяуа Букурещ',
+    'панатинайкос':'Панатинайкос Атина',
+    'ювентус':'Ювентус Торино',
+    'сампдория':'Сампдория Генуа',
+    'шалке 04':'Шалке',
+    'анортозис':'Анортозис Кипър',
+    'видима-раковски':'Видима-Раковски Севлиево',
+    'видима раковски':'Видима-Раковски Севлиево',
+    'рановски русе':'Раковски Русе',
+    'пирин 1922':'Пирин 1922 Благоевград',
+    'хърватска':'Хърватия'
+  },
+  stadium: {
+    'народна армия':'Българска армия',
+    'славия':'Александър Шаламанов',
+    'г. аспарухов':'Георги Аспарухов',
+    'герена':'Георги Аспарухов',
+    'лудогорец арена':'Хювефарма Арена',
+    'джузепе меаца':'Сан Сиро',
+    'schauinsland-reisen-arena':'Шауинзланд-Райзен Арена',
+    'шауинсланд райзен':'Шауинзланд-Райзен Арена',
+    'панчарево (база)':'база Панчарево'
+  },
+  tour: {
+    'а група':TOUR_LEAGUE,
+    'първа лига':TOUR_LEAGUE,
+    'efbet лига':TOUR_LEAGUE,
+    'б група':TOUR_SECOND,
+    'втора лига':TOUR_SECOND,
+    'шампионска лига':TOUR_UCL,
+    'кеш':TOUR_UCL,
+    'купа на европейските шампиони':TOUR_UCL,
+    'турнир за кеш':TOUR_UCL,
+    'контрола':'Контролна среща',
+    'приятелска среща':'Контролна среща',
+    'приятелски мач':'Контролна среща',
+    'европейско първенство 2004':'Евро 2004',
+    'квалификации за еп 2012':'Квалификации за Евро 2012',
+    'квалификация за евро 2012':'Квалификации за Евро 2012',
+    'квалификации за сп 1994':'Квалификации за СП САЩ ’94'
+  }
 };
 function canon(kind, v){
   const raw = String(v||'').trim(), a = (ALIASES[kind]||{})[norm(raw)];
@@ -1327,8 +1387,11 @@ function toCSV(){
   const cols = FILE_COLS ? FILE_COLS.slice() : [];
   CSV_KEYS.forEach((k,i) => { if (!cols.some(c=>c.key===k)) cols.push({key:k,head:CSV_HEAD[i]}); });
   list.forEach(m => Object.keys(m.x||{}).forEach(hd => { if (!cols.some(c=>c.x===hd)) cols.push({x:hd}); }));
-  const lines = [cols.map(c => q(c.key ? (c.head || CSV_HEAD[CSV_KEYS.indexOf(c.key)]) : c.x)).join(';')];
-  list.forEach(m => lines.push(cols.map(c => q(c.key ? (c.key==='date' ? fmtDate(m.date) : m[c.key]) : (m.x && m.x[c.x]))).join(';')));
+  const body = list.map(m => ({ iso:m.date, line:cols.map(c => q(c.key ? (c.key==='date' ? fmtDate(m.date) : m[c.key]) : (m.x && m.x[c.x]))).join(';') }));
+  /* Редове без отбори (само билет или бележка) страницата не показва, но ги пази и ги връща във файла непроменени. */
+  SKIPPED.forEach(sk => body.push({ iso:sk.iso||'9999-99-99', line:cols.map(c => q(c.i!=null && sk.cells[c.i]!=null ? sk.cells[c.i] : '')).join(';') }));
+  body.sort((a,b) => a.iso<b.iso ? -1 : a.iso>b.iso ? 1 : 0);
+  const lines = [cols.map(c => q(c.key ? (c.head || CSV_HEAD[CSV_KEYS.indexOf(c.key)]) : c.x)).join(';')].concat(body.map(x=>x.line));
   return '\ufeff'+lines.join('\r\n');
 }
 function parseCSV(text){
@@ -1350,7 +1413,7 @@ function parseCSV(text){
 }
 const HEAD_MAP = [['date',['дата']],['tour',['турнир','надпревара']],['round',['етап','кръг']],['home',['домакин']],['away',['гост']],['score',['резултат']],['extra',['продължения','дузпи']],['first',['първа среща','реванш']],['stadium',['стадион']],['city',['град']],['country',['държава']],['with',['с кого']],['notes',['любопитни','спомен','факти']],['lineups',['състав']],['scorers',['голмайстор']],['photos',['снимк']]];
 /* Подредба на колоните във файла (за да не се губят колоните, които страницата не показва: публика, № в тетрадката, бележки и т.н.). */
-let FILE_COLS = null;
+let FILE_COLS = null, SKIPPED = [];
 function matchesFromCSV(text, prefix, remember){
   const rows = parseCSV(text).filter(r => r.some(x=>String(x).trim()));
   if (rows.length<2) return { list:[], bad:0 };
@@ -1364,14 +1427,15 @@ function matchesFromCSV(text, prefix, remember){
   const extraCols = []; rows[0].forEach((hd,i) => { if (!mapped.has(i) && String(hd).trim()) extraCols.push([i,String(hd).trim()]); });
   if (remember){
     const keyAt = {}; Object.keys(idx).forEach(k => { keyAt[idx[k]] = k; });
-    FILE_COLS = rows[0].map((hd,i) => keyAt[i] ? {key:keyAt[i],head:String(hd).trim()} : (String(hd).trim() ? {x:String(hd).trim()} : null)).filter(Boolean);
+    FILE_COLS = rows[0].map((hd,i) => keyAt[i] ? {key:keyAt[i],head:String(hd).trim(),i} : (String(hd).trim() ? {x:String(hd).trim(),i} : null)).filter(Boolean);
+    SKIPPED = [];
   }
   const list = []; let bad = 0;
   rows.slice(1).forEach((r,n) => {
     const get = k => idx[k]==null ? '' : String(r[idx[k]]==null?'':r[idx[k]]).trim();
     const m = clean({ id:prefix+n, t:n, date:parseDate(get('date')), tour:get('tour'),round:get('round'),home:get('home'),away:get('away'),score:get('score'),extra:get('extra'),first:get('first'),stadium:get('stadium'),city:get('city'),country:get('country'),with:get('with'),notes:get('notes'),lineups:get('lineups'),scorers:get('scorers'),photos:get('photos'),
       x:Object.fromEntries(extraCols.map(([i,hd]) => [hd, String(r[i]==null?'':r[i]).trim()]).filter(e=>e[1]!=='')) });
-    if (!m || (!m.home && !m.away)){ bad++; return; }
+    if (!m || (!m.home && !m.away)){ bad++; if (remember) SKIPPED.push({ iso:parseDate(get('date')), cells:r }); return; }
     list.push(m);
   });
   return { list, bad };
