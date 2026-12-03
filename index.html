@@ -1162,7 +1162,7 @@ function renderTeam(){
   showSeason();
   const byTour = groupBy(games, g=>tourGroup(g.m.tour)).sort((a,b)=>b.list.length-a.list.length);
   box.append(h('section',{class:'panel'},h('h3',null,'По надпревари'),recTable('Надпревара',byTour.slice(0,12))));
-  const byOpp = groupBy(games, g=>g.oppKey, g=>dn(g.opp)).sort((a,b)=>b.list.length-a.list.length||a.name.localeCompare(b.name,'bg'));
+  const byOpp = groupBy(games, g=>g.oppKey, g=>canon('team',g.opp).name).sort((a,b)=>b.list.length-a.list.length||a.name.localeCompare(b.name,'bg'));
   box.append(h('section',{class:'panel'},h('h3',null,'Съперници, най-често срещани'),recTable('Съперник',byOpp.slice(0,10))));
   const derby = games.filter(g=>g.derby);
   if (derby.length){
