@@ -87,6 +87,7 @@ img.crest.plate{border-radius:50%;padding:7%;box-sizing:border-box;background:ra
 .link{appearance:none;background:none;border:0;color:var(--accent);font:600 14px var(--body);cursor:pointer;padding:2px 6px;text-decoration:underline}
 .detail{border-top:1px solid var(--line);margin-top:10px;padding-top:10px;display:grid;gap:8px;font-size:15px}
 .detail dt{font-size:13px;font-weight:600;color:var(--muted)}
+.lus .lu{margin-top:10px}.lus .lu:first-child{margin-top:0}
 .detail dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .detail .acts{display:flex;gap:8px;flex-wrap:wrap}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
@@ -931,11 +932,20 @@ function renderList(){
   });
 }
 function cnt(n, what){ return n>1 ? h('span',{class:'cnt',title:n+'-ти път: '+what,'aria-label':n+'-ти път: '+what},'×'+n) : (n===1 ? h('span',{class:'cnt',title:'1-ви път: '+what,'aria-label':'1-ви път: '+what},'×1') : null); }
+/* Състави: всеки отбор на нов ред, името на отбора с удебелен шрифт. Работи и за стария запис на един ред
+   („ЦСКА: … Славия: …“) – тогава се разделя при „. Име на отбор:“. Ако няма разпознаваеми етикети, остава текст. */
+function fmtLineups(text){
+  const t = String(text||'').trim(); if (!t) return '';
+  const parts = t.split(/\r?\n+|\.\s+(?=[^:.\n]{2,40}:\s)/).map(x=>x.trim()).filter(Boolean);
+  const rows = parts.map(p => { const m = /^([^:.\n]{2,40}):\s*(.*)$/s.exec(p); return m ? {label:m[1], body:m[2]} : null; });
+  if (parts.length<2 || rows.some(r=>!r)) return t;
+  return h('div',{class:'lus'}, rows.map(r => h('div',{class:'lu'}, h('b',null,r.label+':'),' '+r.body.replace(/\.$/,'')+'.')));
+}
 function matchCard(r, demo){
   const m = r.m, open = S.open.has(m.id);
   const meta = [m.tour, m.round, m.extra && ('след '+m.extra), m.first && ('първа среща '+m.first)].filter(Boolean).join(' · ');
   const where = [m.stadium, m.city, m.country].filter(Boolean);
-  const det = [['С кого',m.with],['Любопитни факти и спомени',m.notes],['Състави',full(m.lineups)],['Голмайстори',full(m.scorers)]].filter(x=>x[1]);
+  const det = [['С кого',m.with],['Любопитни факти и спомени',m.notes],['Състави',fmtLineups(full(m.lineups))],['Голмайстори',full(m.scorers)]].filter(x=>x[1]);
   const clip = t => { t = String(t).replace(/\s+/g,' ').trim(); return t.length>240 ? t.slice(0,240).replace(/\s+\S*$/,'')+'…' : t; };
   const card = h('article',{class:'match'},
     h('div',{class:'m-head'},h('span',null,h('b',null,'№ '+r.no),' · '+r.sn+'-и в сезона',photoRefs(m).length?h('span',{class:'m-ph','aria-label':photoRefs(m).length+' снимки'},'📷 '+photoRefs(m).length):null),h('span',null,fmtDate(m.date))),
