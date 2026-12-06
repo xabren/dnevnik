@@ -186,10 +186,16 @@ img.crest.plate{border-radius:50%;padding:7%;box-sizing:border-box;background:ra
 .cn-title{font-weight:700;font-size:20px;line-height:1.2;text-align:center;overflow-wrap:anywhere;margin:6px 0 2px}
 .cn-wrap{display:flex;align-items:center;gap:10px}
 .cn-body{display:block}
-.cn-top{width:min(100%,210px);height:84px;margin:2px auto 6px;display:flex;align-items:center;justify-content:center}
+.cn-top{width:min(100%,380px);height:min(52vw,230px);margin:4px auto 10px;display:flex;align-items:center;justify-content:center}
 .cn-top .crest{width:auto;height:auto;max-width:100%;max-height:100%}
-.cn-top img.crest.plate{width:84px;height:84px}
-.cn-top .crest:not(img){width:72px;height:72px;flex:none}
+.cn-top img.crest.plate{border-radius:0;padding:0;background:none;filter:none}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .cn-top img.crest.plate{filter:invert(1) hue-rotate(180deg)}}
+:root[data-theme="dark"] .cn-top img.crest.plate{filter:invert(1) hue-rotate(180deg)}
+.cn-top img.crest.lt{filter:invert(1)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .cn-top img.crest.lt{filter:none}}
+:root[data-theme="dark"] .cn-top img.crest.lt{filter:none}
+.cn-top:has(.crest:not(img)){height:128px}
+.cn-top .crest:not(img){width:110px;height:110px;flex:none;font-size:38px}
 .cn-logo{display:inline-flex;width:32px;height:32px;flex:none}
 .cn-logo .crest{font-size:12px}
 .tbl td.cn-name{text-align:left}
@@ -328,6 +334,7 @@ function checkDark(img){
     const globalDark = w>0 && l/w<0.42;
     const ringIsDark = ringN>12 && ringDark/ringN>0.5;
     if(globalDark || ringIsDark) img.classList.add('plate');
+    else if(w>0 && l/w>0.85) img.classList.add('lt');
   }catch(e){}
 }
 /* Емблема по период: за някои отбори логото зависи от годината на мача (файлът е в logos/ с посоченото име). */
