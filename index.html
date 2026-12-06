@@ -185,6 +185,11 @@ img.crest.plate{border-radius:50%;padding:7%;box-sizing:border-box;background:ra
 
 .cn-title{font-weight:700;font-size:20px;line-height:1.2;text-align:center;overflow-wrap:anywhere;margin:6px 0 2px}
 .cn-wrap{display:flex;align-items:center;gap:10px}
+.cn-body{display:block}
+.cn-top{width:min(100%,210px);height:84px;margin:2px auto 6px;display:flex;align-items:center;justify-content:center}
+.cn-top .crest{width:auto;height:auto;max-width:100%;max-height:100%}
+.cn-top img.crest.plate{width:84px;height:84px}
+.cn-top .crest:not(img){width:72px;height:72px;flex:none}
 .cn-logo{display:inline-flex;width:32px;height:32px;flex:none}
 .cn-logo .crest{font-size:12px}
 .tbl td.cn-name{text-align:left}
@@ -905,13 +910,12 @@ function cnCard(c, counts){
   const meta = [c.kind==='Фестивал' ? null : c.event, c.support && ('съпорт и гости: '+cnJoin(c.support).join(', '))].filter(Boolean).join(' · ');
   const card = h('article',{class:'match cn-card'},
     h('div',{class:'m-head'},h('span',null,h('b',null,c.kind),ph.length?h('span',{class:'m-ph','aria-label':ph.length+' снимки'},'📷 '+ph.length):null),h('span',null,cnRange(c))),
-    h('div',{class:'m-body'},
-      h('div',{class:'slot'},crest(c.kind==='Фестивал'?(c.event||main):main)),
+    h('div',{class:'m-body cn-body'},
       h('div',{class:'m-center'},
+        h('div',{class:'cn-top'},crest(c.kind==='Фестивал'?(c.event||main):main)),
         h('div',{class:'cn-title'},qt(cnTitle(c)),(c.kind==='Концерт'&&n>0)?h('span',{class:'cnt',title:'пъти на живо (концерти и фестивали)'},'×'+n):null),
         meta ? h('div',{class:'m-meta'},qt(meta)) : null,
-        cnPlace(c) ? h('div',{class:'m-where'},cnPlace(c)) : null),
-      h('div',{class:'slot'})),
+        cnPlace(c) ? h('div',{class:'m-where'},cnPlace(c)) : null)),
     (!open && c.notes) ? h('div',{class:'m-note'},String(c.notes).replace(/\s+/g,' ').slice(0,200)) : null,
     h('div',{class:'m-foot'},h('button',{class:'link',type:'button','aria-expanded':open?'true':'false',onclick:()=>{ if (CN.open.has(c.id)) CN.open.delete(c.id); else CN.open.add(c.id); cnRender(); }},open?'Скрий':'Подробности')));
   if (open){
