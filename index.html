@@ -86,7 +86,7 @@ img.crest.plate{border-radius:50%;padding:7%;box-sizing:border-box;background:ra
 .m-foot{display:flex;justify-content:center;margin-top:8px}
 .link{appearance:none;background:none;border:0;color:var(--accent);font:600 14px var(--body);cursor:pointer;padding:2px 6px;text-decoration:underline}
 .detail{border-top:1px solid var(--line);margin-top:10px;padding-top:10px;display:grid;gap:8px;font-size:15px}
-.detail dt{font-size:13px;font-weight:600;color:var(--muted)}
+.detail dt{font-size:13px;font-weight:700;color:var(--text,inherit)}
 .lus .lu{margin-top:10px}.lus .lu:first-child{margin-top:0}
 .detail dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .detail .acts{display:flex;gap:8px;flex-wrap:wrap}
@@ -277,7 +277,7 @@ function seasonOf(iso){
 }
 function docIdOf(iso){ const s = seasonOf(iso); return 'h'+s.start+'-'+pad((s.start+1)%100)+s.half; }
 
-const FIELD_KEYS = ['date','tour','round','home','away','score','extra','first','stadium','city','country','with','notes','lineups','scorers'];
+const FIELD_KEYS = ['date','tour','round','home','away','score','extra','first','stadium','city','country','with','notes','lineups','scorers','crowd','referee'];
 function clean(m){
   if (!m || typeof m!=='object') return null;
   const date = parseDate(m.date); if (!date) return null;
@@ -934,18 +934,28 @@ function renderList(){
 function cnt(n, what){ return n>1 ? h('span',{class:'cnt',title:n+'-ти път: '+what,'aria-label':n+'-ти път: '+what},'×'+n) : (n===1 ? h('span',{class:'cnt',title:'1-ви път: '+what,'aria-label':'1-ви път: '+what},'×1') : null); }
 /* Състави: всеки отбор на нов ред, името на отбора с удебелен шрифт. Работи и за стария запис на един ред
    („ЦСКА: … Славия: …“) – тогава се разделя при „. Име на отбор:“. Ако няма разпознаваеми етикети, остава текст. */
+/* Горни кавички вместо „долни“: „Олд Трафорд“ → "Олд Трафорд" (само при показване, данните не се променят). */
+function qt(t){ return typeof t==='string' ? t.replace(/[„“”«»]/g,'"') : t; }
+/* Голмайсторите се показват със запетаи (в данните остава „;“). */
+function fmtScorers(t){ return typeof t==='string' ? t.replace(/\s*;\s*/g,', ') : t; }
+/* „Треньор: …“ вътре в състава: думата е удебелена, името – не. */
+function boldCoach(body){
+  const out = []; let last = 0; const re = /(Треньор(?:и)?|Помощник-треньор):/g; let m;
+  while ((m = re.exec(body))){ out.push(body.slice(last,m.index)); out.push(h('b',null,m[0])); last = m.index+m[0].length; }
+  out.push(body.slice(last)); return out;
+}
 function fmtLineups(text){
   const t = String(text||'').trim(); if (!t) return '';
-  const parts = t.split(/\r?\n+|\.\s+(?=[^:.\n]{2,40}:\s)/).map(x=>x.trim()).filter(Boolean);
+  const parts = t.split(/\r?\n+|\.\s+(?=(?!Треньор|Помощник)[^:.\n]{2,40}:\s)/).map(x=>x.trim()).filter(Boolean);
   const rows = parts.map(p => { const m = /^([^:.\n]{2,40}):\s*(.*)$/s.exec(p); return m ? {label:m[1], body:m[2]} : null; });
-  if (parts.length<2 || rows.some(r=>!r)) return t;
-  return h('div',{class:'lus'}, rows.map(r => h('div',{class:'lu'}, h('b',null,r.label+':'),' '+r.body.replace(/\.$/,'')+'.')));
+  if (parts.length<2 || rows.some(r=>!r)) return t.replace(/\.$/,'');
+  return h('div',{class:'lus'}, rows.map(r => h('div',{class:'lu'}, h('b',null,r.label+':'),' ',boldCoach(r.body.replace(/\.$/,'')))));
 }
 function matchCard(r, demo){
   const m = r.m, open = S.open.has(m.id);
   const meta = [m.tour, m.round, m.extra && ('след '+m.extra), m.first && ('първа среща '+m.first)].filter(Boolean).join(' · ');
   const where = [m.stadium, m.city, m.country].filter(Boolean);
-  const det = [['С кого',m.with],['Любопитни факти и спомени',m.notes],['Състави',fmtLineups(full(m.lineups))],['Голмайстори',full(m.scorers)]].filter(x=>x[1]);
+  const det = [['С кого',qt(m.with)],['Любопитни факти и спомени',qt(m.notes)],['Състави',fmtLineups(qt(full(m.lineups)))],['Голмайстори',fmtScorers(qt(full(m.scorers)))],['Съдия',qt(m.referee)],['Публика',m.crowd]].filter(x=>x[1]);
   const clip = t => { t = String(t).replace(/\s+/g,' ').trim(); return t.length>240 ? t.slice(0,240).replace(/\s+\S*$/,'')+'…' : t; };
   const card = h('article',{class:'match'},
     h('div',{class:'m-head'},h('span',null,h('b',null,'№ '+r.no),' · '+r.sn+'-и в сезона',photoRefs(m).length?h('span',{class:'m-ph','aria-label':photoRefs(m).length+' снимки'},'📷 '+photoRefs(m).length):null),h('span',null,fmtDate(m.date))),
@@ -1426,7 +1436,8 @@ const FIELDS = [
   ['stadium','Стадион','text',0,'dl-stad'],['city','Град','text',0,'dl-city'],
   ['country','Държава','text',0,'dl-country'],['with','С кого','text',0],
   ['notes','Любопитни факти, спомени, препратки','area',1],
-  ['lineups','Състави','area',1],['scorers','Голмайстори','area',1]
+  ['lineups','Състави','area',1],['scorers','Голмайстори','area',1],
+  ['referee','Съдия','text',0],['crowd','Публика (зрители)','text',0]
 ];
 function openForm(m, draft){
   const src = m || draft || null;
@@ -1494,8 +1505,8 @@ function openForm(m, draft){
 }
 
 /* ---------- data: CSV in/out ---------- */
-const CSV_HEAD = ['Дата','Надпревара / турнир','Етап / кръг','Домакин','Гост','Резултат','Продължения / дузпи','Първа среща (при реванш)','Стадион','Град','Държава','С кого','Любопитни факти / спомени','Състави','Голмайстори','Снимки'];
-const CSV_KEYS = ['date','tour','round','home','away','score','extra','first','stadium','city','country','with','notes','lineups','scorers','photos'];
+const CSV_HEAD = ['Дата','Надпревара / турнир','Етап / кръг','Домакин','Гост','Резултат','Продължения / дузпи','Първа среща (при реванш)','Стадион','Град','Държава','С кого','Любопитни факти / спомени','Състави','Голмайстори','Снимки','Публика','Съдия'];
+const CSV_KEYS = ['date','tour','round','home','away','score','extra','first','stadium','city','country','with','notes','lineups','scorers','photos','crowd','referee'];
 function toCSV(){
   const q = v => { v=String(v==null?'':v); return /[;"\r\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; };
   const list = realList();
@@ -1526,7 +1537,7 @@ function parseCSV(text){
   if (cur!=='' || row.length){ row.push(cur); rows.push(row); }
   return rows;
 }
-const HEAD_MAP = [['date',['дата']],['tour',['турнир','надпревара']],['round',['етап','кръг']],['home',['домакин']],['away',['гост']],['score',['резултат']],['extra',['продължения','дузпи']],['first',['първа среща','реванш']],['stadium',['стадион']],['city',['град']],['country',['държава']],['with',['с кого']],['notes',['любопитни','спомен','факти']],['lineups',['състав']],['scorers',['голмайстор']],['photos',['снимк']]];
+const HEAD_MAP = [['date',['дата']],['tour',['турнир','надпревара']],['round',['етап','кръг']],['home',['домакин']],['away',['гост']],['score',['резултат']],['extra',['продължения','дузпи']],['first',['първа среща','реванш']],['stadium',['стадион']],['city',['град']],['country',['държава']],['with',['с кого']],['notes',['любопитни','спомен','факти']],['lineups',['състав']],['scorers',['голмайстор']],['photos',['снимк']],['crowd',['публика','зрители']],['referee',['съдия']]];
 /* Подредба на колоните във файла (за да не се губят колоните, които страницата не показва: публика, № в тетрадката, бележки и т.н.). */
 let FILE_COLS = null, SKIPPED = [];
 function matchesFromCSV(text, prefix, remember){
@@ -1548,7 +1559,7 @@ function matchesFromCSV(text, prefix, remember){
   const list = []; let bad = 0;
   rows.slice(1).forEach((r,n) => {
     const get = k => idx[k]==null ? '' : String(r[idx[k]]==null?'':r[idx[k]]).trim();
-    const m = clean({ id:prefix+n, t:n, date:parseDate(get('date')), tour:get('tour'),round:get('round'),home:get('home'),away:get('away'),score:get('score'),extra:get('extra'),first:get('first'),stadium:get('stadium'),city:get('city'),country:get('country'),with:get('with'),notes:get('notes'),lineups:get('lineups'),scorers:get('scorers'),photos:get('photos'),
+    const m = clean({ id:prefix+n, t:n, date:parseDate(get('date')), tour:get('tour'),round:get('round'),home:get('home'),away:get('away'),score:get('score'),extra:get('extra'),first:get('first'),stadium:get('stadium'),city:get('city'),country:get('country'),with:get('with'),notes:get('notes'),lineups:get('lineups'),scorers:get('scorers'),photos:get('photos'),crowd:get('crowd'),referee:get('referee'),
       x:Object.fromEntries(extraCols.map(([i,hd]) => [hd, String(r[i]==null?'':r[i]).trim()]).filter(e=>e[1]!=='')) });
     if (!m || (!m.home && !m.away)){ bad++; if (remember) SKIPPED.push({ iso:parseDate(get('date')), cells:r }); return; }
     list.push(m);
