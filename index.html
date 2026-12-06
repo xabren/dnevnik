@@ -1177,9 +1177,33 @@ function parseScorers(m){
     const name = s.replace(/\s+/g,' ').replace(/^[\s,.\-–]+|[\s,.\-–]+$/g,'');
     if (!name) return;
     if (!side && hint){ const hc = canon('team',hint).key; side = hc===hk || hk.includes(hc) ? 'home' : hc===ak || ak.includes(hc) ? 'away' : null; }
-    out.push({ name, min, pen, og, side, teamKey: side==='home'?hk : side==='away'?ak : '', teamName: side==='home'?m.home : side==='away'?m.away : '' });
+    const tk = side==='home'?hk : side==='away'?ak : '';
+    out.push({ name: resolveName(name, m, og ? (side==='home'?ak:side==='away'?hk:'') : tk), min, pen, og, side, teamKey: tk, teamName: side==='home'?m.home : side==='away'?m.away : '' });
   });
   return out;
+}
+/* Голмайстор само с фамилия („Стоичков“) -> две имена („Христо Стоичков“) по състава на същия мач (на съответния отбор). */
+const LN_RE = /\p{Lu}\p{Ll}+(?:\s+\p{Lu}\.)?(?:\s+\p{Lu}\p{Ll}+(?:-\p{Lu}\p{Ll}+)?)+/gu;
+function lineupParts(m){
+  const txt = full(m.lineups||''); if (!txt.trim()) return [];
+  return txt.split(/\r?\n+|\.\s+(?=(?!Треньор|Помощник)[^:.\n]{2,40}:\s)/).map(seg => {
+    const i = seg.indexOf(':'); if (i<1) return null;
+    let body = seg.slice(i+1).replace(/\s*[—–-]\s*(?:Помощник-)?[Тт]ренъори?:.*$/s,'').replace(/(?:Помощник-)?[Тт]ренъори?:.*$/s,'');
+    const names = body.match(LN_RE) || [];
+    return { key: canon('team',seg.slice(0,i).trim()).key, names };
+  }).filter(Boolean);
+}
+function resolveName(name, m, teamKey){
+  if (!name || /\s/.test(name.trim())) return name;
+  const parts = lineupParts(m); if (!parts.length) return name;
+  const sur = norm(name), pick = list => {
+    const set = new Map();
+    list.forEach(p => p.names.forEach(n => { const w = n.split(/\s+/); if (norm(w[w.length-1])===sur) set.set(norm(n),n); }));
+    return set;
+  };
+  let c = teamKey ? pick(parts.filter(p => p.key===teamKey || p.key.includes(teamKey) || teamKey.includes(p.key))) : new Map();
+  if (c.size!==1) c = pick(parts);
+  return c.size===1 ? [...c.values()][0] : name;
 }
 function teamGames(T, rows){
   const mine = new Set(T.names), riv = new Set(T.rival), out = [];
@@ -1339,6 +1363,16 @@ function scorerRanking(rows, teamKey){
     });
   });
   (HANDWRITTEN[teamKey]||[]).forEach(x => { const k = norm(full(x.name)), e = mp.get(k)||{name:full(x.name),n:0,pens:0,games:new Map(),hand:0}; e.hand += x.n; mp.set(k,e); });
+  /* „Стоичков“ без име се слива с единствения „Христо Стоичков“ в същия отбор. */
+  const lastW = n => { const w = n.trim().split(/\s+/); return norm(w[w.length-1]); };
+  [...mp.entries()].forEach(([k,e]) => {
+    if (/\s/.test(e.name.trim())) return;
+    const c = [...mp.entries()].filter(([k2,e2]) => k2!==k && /\s/.test(e2.name.trim()) && lastW(e2.name)===k);
+    if (c.length!==1) return;
+    const t = c[0][1]; t.n += e.n; t.pens += e.pens; t.hand += e.hand;
+    e.games.forEach((v,id) => { const g = t.games.get(id); if (g) g.mins.push(...v.mins); else t.games.set(id,v); });
+    mp.delete(k);
+  });
   const list = [...mp.values()].map(e => Object.assign(e,{ total:e.n+e.hand })).sort((a,b)=>b.total-a.total||b.n-a.n||a.name.localeCompare(b.name,'bg'));
   return { list, unknown, withData };
 }
