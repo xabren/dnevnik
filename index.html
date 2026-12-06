@@ -317,11 +317,14 @@ function checkDark(img){
     if(globalDark || ringIsDark) img.classList.add('plate');
   }catch(e){}
 }
-function crest(name){
+/* Емблема по период: за някои отбори логото зависи от годината на мача (файлът е в logos/ с посоченото име). */
+const ERA_LOGOS = [{ team:'Шумен', to:'2000-12-31', logo:'Шумен (Волов)' }];
+function crest(name, iso){
   const k = norm(name); if (!k) return null;
   const BAD = /[\\/:*?"<>|]/g;
   const look = kk => LOGOS.get(kk) || LOGOS.get(kk.replace(BAD,'')) || LOGOS.get(kk.replace(BAD,'_')) || LOGOS.get(kk.replace(BAD,' ').replace(/\s+/g,' ').trim());
-  let file = look(k) || look(norm(canon('team',name).name));
+  const era = iso && ERA_LOGOS.find(e => norm(e.team)===k && iso<=e.to);
+  let file = (era && look(norm(era.logo))) || look(k) || look(norm(canon('team',name).name));
   if (!file){
     const strip = x => norm(x).replace(/\(.*?\)/g,' ').replace(/\s+(ii|iii|u\d{2})\b/g,' ').replace(/\s+/g,' ').trim();
     const n = strip(name), keys = [...LOGOS.keys()];
@@ -960,7 +963,7 @@ function matchCard(r, demo){
   const card = h('article',{class:'match'},
     h('div',{class:'m-head'},h('span',null,h('b',null,'№ '+r.no),' · '+r.sn+'-и в сезона',photoRefs(m).length?h('span',{class:'m-ph','aria-label':photoRefs(m).length+' снимки'},'📷 '+photoRefs(m).length):null),h('span',null,fmtDate(m.date))),
     h('div',{class:'m-body'},
-      h('div',{class:'slot'},crest(m.home)),
+      h('div',{class:'slot'},crest(m.home,m.date)),
       h('div',{class:'m-center'},
         h('div',{class:'teams'},
           h('div',{class:'team home'},m.home?dn(m.home):'—',cnt(r.hn,m.home)),
@@ -968,7 +971,7 @@ function matchCard(r, demo){
           h('div',{class:'team'},cnt(r.an,m.away),m.away?dn(m.away):'—')),
         meta ? h('div',{class:'m-meta'},meta) : null,
         where.length ? h('div',{class:'m-where'},full(where.join(', ')),m.stadium?cnt(r.stn,m.stadium):null) : null),
-      h('div',{class:'slot'},crest(m.away))),
+      h('div',{class:'slot'},crest(m.away,m.date))),
     (!open && m.notes) ? h('div',{class:'m-note'},clip(m.notes)) : null,
     h('div',{class:'m-foot'},h('button',{class:'link',type:'button','aria-expanded':open?'true':'false',onclick:()=>{ if(S.open.has(m.id)) S.open.delete(m.id); else S.open.add(m.id); renderList(); }},open?'Скрий':'Подробности'))
   );
