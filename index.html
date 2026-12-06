@@ -966,9 +966,9 @@ function matchCard(r, demo){
       h('div',{class:'slot'},crest(m.home,m.date)),
       h('div',{class:'m-center'},
         h('div',{class:'teams'},
-          h('div',{class:'team home'},m.home?dn(m.home):'—',cnt(r.hn,m.home)),
+          h('div',{class:'team home'},m.home?cardName(m.home,m.date):'—',cnt(r.hn,m.home)),
           h('div',{class:'score'},m.score||'–'),
-          h('div',{class:'team'},cnt(r.an,m.away),m.away?dn(m.away):'—')),
+          h('div',{class:'team'},cnt(r.an,m.away),m.away?cardName(m.away,m.date):'—')),
         meta ? h('div',{class:'m-meta'},meta) : null,
         where.length ? h('div',{class:'m-where'},full(where.join(', ')),m.stadium?cnt(r.stn,m.stadium):null) : null),
       h('div',{class:'slot'},crest(m.away,m.date))),
@@ -1041,6 +1041,8 @@ const DERBY = { 'цска':['говедо сф'], 'говедо сф':['цска
 const ALIAS = {};
 /* името на отбора във всички изгледи е обединеното; в данните остава както е записано */
 const dn = name => canon('team',name).name;
+/* В картата на мача ЦСКА за сезоните 1988/89 и 1989/90 е „ЦФКА Средец“; в статистиката остава обединеното ЦСКА. */
+const cardName = (name, date) => { const n = canon('team',name).name; return (n==='ЦСКА' && date && date>='1988-07-01' && date<='1990-06-30') ? 'ЦФКА Средец' : n; };
 /* Обединени имена за общата статистика. Всеки мач пази името си както е записано;
    тук само се казва кои имена се броят заедно. Ключът е малкими букви. */
 const TOUR_LEAGUE = 'Първенство (А група / Първа лига / efbet Лига)';
@@ -1243,7 +1245,7 @@ function openInDiary(m){
 }
 const RES_BG = { W:'П', D:'Р', L:'З' };
 function miniRow(g){
-  const m = g.m, txt = (m.home?dn(m.home):'—')+' '+m.score+' '+(m.away?dn(m.away):'—');
+  const m = g.m, txt = (m.home?cardName(m.home,m.date):'—')+' '+m.score+' '+(m.away?cardName(m.away,m.date):'—');
   return h('div',{class:'mini'},h('span',null,fmtDate(m.date)),h('span',null,h('span',{class:'dot '+g.res},RES_BG[g.res]),h('span',{class:'sc'},txt),h('small',{class:'hint'},' · '+[m.tour,m.round].filter(Boolean).join(' · '))),h('button',{class:'link',type:'button',onclick:()=>openInDiary(m)},'Подробности'));
 }
 function streak(games, pred){
@@ -1385,7 +1387,7 @@ function openScorer(e){
     h('h2',null,e.name),
     h('p',{class:'hint'},e.total+' гола в '+e.games.size+' мача'+(e.pens?', от тях '+e.pens+' дузпи':'')+'.'),
     h('div',{class:'scroll10'},games.map(g=>h('div',{class:'mini'},h('span',null,fmtDate(g.m.date)),
-      h('span',null,h('span',{class:'sc'},dn(g.m.home)+' '+g.m.score+' '+dn(g.m.away)),h('small',{class:'hint'},' · '+g.mins.map(x=>x?x+"'":'').filter(Boolean).join(', '))),
+      h('span',null,h('span',{class:'sc'},cardName(g.m.home,g.m.date)+' '+g.m.score+' '+cardName(g.m.away,g.m.date)),h('small',{class:'hint'},' · '+g.mins.map(x=>x?x+"'":'').filter(Boolean).join(', '))),
       h('button',{class:'link',type:'button',onclick:()=>{ close(); openInDiary(g.m); }},'Подробности')))),
     h('div',{class:'dacts'},h('button',{class:'btn',type:'button',onclick:close},'Затвори')));
   const ov = h('div',{class:'overlay',onmousedown:ev=>{ if(ev.target===ov) close(); }},dlg);
