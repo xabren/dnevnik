@@ -182,6 +182,13 @@ img.crest.plate{border-radius:50%;padding:7%;box-sizing:border-box;background:ra
 .fx .sc{font-weight:700;font-variant-numeric:tabular-nums}
 .fx.future{color:var(--muted)}
 .fx.seen{background:var(--soft)}
+
+.cn-title{font-weight:700;font-size:20px;line-height:1.2;text-align:center;overflow-wrap:anywhere;margin:6px 0 2px}
+.cn-wrap{display:flex;align-items:center;gap:10px}
+.cn-logo{display:inline-flex;width:32px;height:32px;flex:none}
+.cn-logo .crest{font-size:12px}
+.tbl td.cn-name{text-align:left}
+.tbl.cn th:nth-child(2){text-align:left}
 .tbl.sc td.name{font-weight:600;text-align:left}
 .tbl.sc th:nth-child(2){text-align:left}
 /* големите таблици показват около 10 реда, останалото се скролва */
@@ -793,7 +800,7 @@ function buildChrome(){
   }},t)));
   buildTabs();
   $('#add').addEventListener('click', () => {
-    if (isConcert()) openNotice('Новите концерти ще могат да се записват, когато списъкът на Иво е готов и колоните са потвърдени.');
+    if (isConcert()) cnForm(null);
     else openForm(null);
   });
   buildMain();
@@ -809,25 +816,267 @@ function openNotice(text){
   document.body.append(ov); document.addEventListener('keydown',onKey);
   dlg.querySelector('.btn').focus();
 }
-function buildConcerts(main){
-  const emptyMsg = 'Още няма записи. Иво подготвя списъка с концертите и когато е готов, ще се появи тук.';
-  if (S.view==='c-list'){
-    main.append(
-      h('div',{class:'cfilters'},
-        h('div',null,h('label',{for:'c-q'},'Търси'),h('input',{id:'c-q',type:'search',placeholder:'Изпълнител, събитие, място, град, спомен…',disabled:'disabled'})),
-        h('div',null,h('label',{for:'c-y'},'Година'),h('select',{id:'c-y',disabled:'disabled'},h('option',null,'Всички'))),
-        h('div',null,h('label',{for:'c-t'},'Вид'),h('select',{id:'c-t',disabled:'disabled'},h('option',null,'Всички'),h('option',null,'Концерт'),h('option',null,'Фестивал')))),
-      h('table',{class:'tbl'},h('thead',null,h('tr',null,['Дата','Изпълнител','Събитие','Място','Град','Оценка'].map(c=>h('th',null,c)))),h('tbody')),
-      h('div',{class:'empty'},emptyMsg));
-  } else if (S.view==='c-stats'){
-    main.append(
-      h('div',{class:'panel'},h('h3',null,'Концерти по години'),h('div',{class:'empty'},emptyMsg)),
-      h('div',{class:'panel'},h('h3',null,'По градове и държави'),h('div',{class:'empty'},emptyMsg)));
-  } else if (S.view==='c-artists'){
-    main.append(h('div',{class:'panel'},h('h3',null,'Най-гледани изпълнители'),h('div',{class:'empty'},emptyMsg)));
-  } else {
-    main.append(h('div',{class:'panel'},h('h3',null,'Най-посещавани места'),h('div',{class:'empty'},emptyMsg)));
+/* ---------- концерти ---------- */
+const CN = { list:[], key:'', loading:false, q:'', year:'', kind:'', desc:false, open:new Set(), confirmDel:null, rev:null, ro:false, sel:'' };
+const CN_HEAD = ['Дата','Крайна дата','Вид','Изпълнител','Съпорт и гости','Събитие','Място','Град','Държава','С кого','Любопитни неща','Програма (фестивал)','Снимки'];
+const CN_KEYS = ['date','end','kind','artists','support','event','venue','city','country','with','notes','program','photos'];
+function cnClean(o){
+  const date = parseDate(o.date); if (!date) return null;
+  const r = { id:String(o.id||('c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6))), date, end:parseDate(o.end)||'' };
+  CN_KEYS.forEach(k => { if (k!=='date' && k!=='end') r[k] = String(o[k]==null?'':o[k]).slice(0,4000); });
+  r.kind = r.kind==='Фестивал' ? 'Фестивал' : 'Концерт';
+  return r;
+}
+function cnFromCSV(text){
+  const rows = parseCSV(text).filter(r => r.some(x=>String(x).trim()));
+  if (rows.length<2) return [];
+  const idx = {}; rows[0].forEach((hd,i) => { const t = norm(hd); CN_KEYS.forEach((k,j) => { if (idx[k]==null && t===norm(CN_HEAD[j])) idx[k]=i; }); });
+  if (idx.date==null) return [];
+  const out = [], seen = new Map();
+  rows.slice(1).forEach(r => {
+    const o = {}; CN_KEYS.forEach(k => { o[k] = idx[k]==null ? '' : (r[idx[k]]||'').trim(); });
+    const c = cnClean(o); if (!c) return;
+    const n = (seen.get(c.date)||0)+1; seen.set(c.date,n); c.id = 'c'+c.date+'-'+n;
+    out.push(c);
+  });
+  return out;
+}
+function cnToCSV(){
+  const q = v => { v=String(v==null?'':v); return /[;"\r\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; };
+  const lines = [CN_HEAD.map(q).join(';')].concat(CN.list.slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0).map(c => CN_KEYS.map(k => q(k==='date'||k==='end' ? fmtDate(c[k]) : c[k])).join(';')));
+  return '﻿'+lines.join('\r\n');
+}
+async function cnReadStored(){
+  try{
+    if (S.mode==='file'){ const fh = await DIR.getFileHandle('Koncerti.csv'); return await (await fh.getFile()).text(); }
+    if (S.mode==='dbx'){ const d = await dbxDown('/Koncerti.csv'); CN.rev = (d.meta && d.meta.rev) || null; return await d.blob.text(); }
+  }catch(e){ CN.rev = null; return ''; }
+  try{ return localStorage.getItem('koncerti.v1') || ''; }catch(e){ return ''; }
+}
+async function cnWrite(){
+  const text = cnToCSV();
+  if (S.mode==='file'){ const fh = await DIR.getFileHandle('Koncerti.csv',{create:true}), w = await fh.createWritable(); await w.write(text); await w.close(); }
+  else if (S.mode==='dbx'){ const r = await dbxUp('/Koncerti.csv', new Blob([text],{type:'text/csv'}), CN.rev ? {'.tag':'update',update:CN.rev} : 'add'); CN.rev = r.rev || null; }
+  else { try{ localStorage.setItem('koncerti.v1', text); }catch(e){ throw new Error('nostore'); } }
+}
+async function cnEnsure(){
+  const key = (S.loaded?'1':'0')+':'+S.mode;
+  if (CN.key===key || CN.loading) return;
+  CN.loading = true;
+  try{
+    let text = S.loaded ? await cnReadStored() : '';
+    if (!text.trim()){
+      try{ const r = await fetch('data/koncerti.csv',{cache:'no-store'}); if (r.ok) text = await r.text(); }catch(e){}
+    }
+    CN.list = cnFromCSV(text); CN.ro = !S.loaded; CN.key = key;
+  } finally { CN.loading = false; }
+  if (isConcert()){ renderTiles(); cnRender(); }
+}
+const cnJoin = s => String(s||'').split(';').map(x=>x.trim()).filter(Boolean);
+function cnActs(c){
+  const out = [], add = a => { a = String(a||'').trim(); if (a && !out.some(x=>norm(x)===norm(a))) out.push(a); };
+  cnJoin(c.artists).forEach(add); cnJoin(c.support).forEach(add);
+  String(c.program||'').split(/\r?\n/).forEach(l => { const i = l.indexOf(':'); if (i>0) cnJoin(l.slice(i+1)).forEach(add); });
+  return out;
+}
+function cnCounts(){
+  const mp = new Map();
+  CN.list.slice().sort((a,b)=>a.date<b.date?-1:1).forEach(c => cnActs(c).forEach(a => {
+    const k = norm(a), e = mp.get(k)||{name:a,n:0,fest:0,items:[]};
+    e.n++; if (c.kind==='Фестивал') e.fest++; e.items.push(c); mp.set(k,e);
+  }));
+  return mp;
+}
+function cnRange(c){
+  if (!c.end || c.end===c.date) return fmtDate(c.date);
+  const a = fmtDate(c.date), b = fmtDate(c.end);
+  return a.slice(3)===b.slice(3) ? a.slice(0,2)+'–'+b : a+' – '+b;
+}
+function cnTitle(c){ return c.kind==='Фестивал' ? (c.event||'Фестивал') : cnJoin(c.artists).join(' & '); }
+function cnPlace(c){ return [c.venue,c.city,c.country].filter(Boolean).join(', '); }
+function cnProgram(text){
+  const lines = String(text||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  return h('div',{class:'lus'}, lines.map(l => { const i = l.indexOf(':'); return i>0 ? h('div',{class:'lu'},h('b',null,l.slice(0,i)+':'),' ',cnJoin(l.slice(i+1)).join(', ')) : h('div',{class:'lu'},l); }));
+}
+function cnCard(c, counts){
+  const open = CN.open.has(c.id), acts = cnJoin(c.artists), main = acts[0] || c.event || '';
+  const n = acts.length ? Math.max(...acts.map(a => (counts.get(norm(a))||{n:0}).n)) : 0;
+  const ph = photoRefs(c);
+  const meta = [c.kind==='Фестивал' ? null : c.event, c.support && ('съпорт и гости: '+cnJoin(c.support).join(', '))].filter(Boolean).join(' · ');
+  const card = h('article',{class:'match cn-card'},
+    h('div',{class:'m-head'},h('span',null,h('b',null,c.kind),ph.length?h('span',{class:'m-ph','aria-label':ph.length+' снимки'},'📷 '+ph.length):null),h('span',null,cnRange(c))),
+    h('div',{class:'m-body'},
+      h('div',{class:'slot'},crest(c.kind==='Фестивал'?(c.event||main):main)),
+      h('div',{class:'m-center'},
+        h('div',{class:'cn-title'},qt(cnTitle(c)),(c.kind==='Концерт'&&n>0)?h('span',{class:'cnt',title:'пъти на живо (концерти и фестивали)'},'×'+n):null),
+        meta ? h('div',{class:'m-meta'},qt(meta)) : null,
+        cnPlace(c) ? h('div',{class:'m-where'},cnPlace(c)) : null),
+      h('div',{class:'slot'})),
+    (!open && c.notes) ? h('div',{class:'m-note'},String(c.notes).replace(/\s+/g,' ').slice(0,200)) : null,
+    h('div',{class:'m-foot'},h('button',{class:'link',type:'button','aria-expanded':open?'true':'false',onclick:()=>{ if (CN.open.has(c.id)) CN.open.delete(c.id); else CN.open.add(c.id); cnRender(); }},open?'Скрий':'Подробности')));
+  if (open){
+    const dl = h('dl',{class:'detail'});
+    if (c.program) dl.append(h('div',null,h('dt',null,'Програма'),h('dd',null,cnProgram(c.program))));
+    [['С кого',c.with],['Любопитни неща и спомени',c.notes]].forEach(([k,v]) => { if (v) dl.append(h('div',null,h('dt',null,k),h('dd',null,qt(v)))); });
+    if (ph.length) dl.append(h('div',null,h('dt',null,'Снимки'),h('div',{class:'photos'},ph.map(ref => {
+      const img = h('img',{alt:'Снимка от концерта'}), btn = h('button',{class:'ph',type:'button','aria-label':'Отвори снимката'},img);
+      Store.photoUrl(ref).then(u => { if (u) img.src = u; else btn.hidden = true; });
+      btn.addEventListener('click', () => { if (img.src) lightbox(img.src); });
+      return btn;
+    }))));
+    if (!c.program && !c.with && !c.notes && !ph.length) dl.append(h('dd',null,'Още няма спомен или снимки. Билети, гривни и акредитации ще се добавят по-късно.'));
+    if (!CN.ro){
+      const acts2 = h('div',{class:'acts'}, h('button',{class:'btn small',type:'button',onclick:()=>cnForm(c)},'Редактирай'));
+      if (CN.confirmDel===c.id) acts2.append(h('button',{class:'btn small danger',type:'button',onclick:()=>{ CN.confirmDel=null; CN.open.delete(c.id); cnRemove(c.id); }},'Да, изтрий'),h('button',{class:'btn small',type:'button',onclick:()=>{ CN.confirmDel=null; cnRender(); }},'Не'));
+      else acts2.append(h('button',{class:'btn small danger',type:'button',onclick:()=>{ CN.confirmDel=c.id; cnRender(); }},'Изтрий'));
+      dl.append(acts2);
+    }
+    card.append(dl);
   }
+  return card;
+}
+async function cnSaveAll(){
+  setStatus('saving');
+  try{ await cnWrite(); setStatus('saved'); }
+  catch(e){ setStatus('error', String((e && (e.message||e.name))||e).slice(0,60)); }
+}
+function cnUpsert(c){
+  const i = CN.list.findIndex(x => x.id===c.id);
+  if (i>=0) CN.list[i] = c; else CN.list.push(c);
+  renderTiles(); cnRender(); return cnSaveAll();
+}
+function cnRemove(id){
+  const gone = CN.list.find(x => x.id===id);
+  CN.list = CN.list.filter(x => x.id!==id);
+  renderTiles(); cnRender();
+  const p = cnSaveAll();
+  if (gone) photoRefs(gone).forEach(r => Store.photoDel(r));
+  return p;
+}
+function cnForm(c){
+  if (CN.ro || !S.loaded){ setStatus('connect'); return; }
+  const box = $('#modal'), inputs = {}, err = h('div',{class:'err',role:'alert'}), grid = h('div',{class:'grid'});
+  const F = [['date','Дата','text',0],['end','Крайна дата (за фестивал)','text',0],['kind','Вид','select',0],['artists','Изпълнител(и) – раздели с „;“','text',1],['support','Съпорт и гости – раздели с „;“','text',1],['event','Събитие / фестивал','text',1],['venue','Място (зала, стадион)','text',0],['city','Град','text',0],['country','Държава','text',0],['with','С кого','text',1],['notes','Любопитни неща и спомени','area',1],['program','Програма по дни (фестивал): по един ред „ДД.ММ.ГГГГ: група; група“','area',1]];
+  F.forEach(([k,label,type,full]) => {
+    const id = 'cf-'+k;
+    const el = type==='area' ? h('textarea',{id,rows:k==='program'?5:3}) : type==='select' ? h('select',{id},h('option',{value:'Концерт'},'Концерт'),h('option',{value:'Фестивал'},'Фестивал')) : h('input',{id,type:'text',autocomplete:'off',placeholder:(k==='date'||k==='end')?'ДД.ММ.ГГГГ':''});
+    el.value = c ? ((k==='date'||k==='end') ? fmtDate(c[k]) : (c[k]||'')) : (k==='kind'?'Концерт':(k==='country'?'България':''));
+    inputs[k] = el; grid.append(h('div',{class:full?'full':''},h('label',{for:id},label),el));
+  });
+  let photos = photoRefs(c), saved = false, pending = 0; const added = [], removedOrig = [], phBox = h('div',{class:'full'});
+  function drawPh(){
+    const kids = photos.map(ref => {
+      const img = h('img',{alt:''}); Store.photoUrl(ref).then(u => { if (u) img.src = u; });
+      return h('div',{class:'ph-edit'},img,h('button',{class:'ph-x',type:'button','aria-label':'Махни снимката',onclick:()=>{ photos = photos.filter(r=>r!==ref); if (added.includes(ref)) Store.photoDel(ref); else removedOrig.push(ref); drawPh(); }},'×'));
+    });
+    if (photos.length<MAX_PHOTOS){
+      const fi = h('input',{type:'file',accept:'image/*',multiple:true,class:'sr',id:'cf-photo'});
+      fi.addEventListener('change', async () => {
+        for (const f of [...(fi.files||[])].slice(0,MAX_PHOTOS-photos.length)){
+          pending++; err.textContent = '';
+          try{ const ref = await Store.photoPut(await makePhoto(f)); photos.push(ref); added.push(ref); }catch(e){ err.textContent = 'Не успях да запиша една от снимките.'; }
+          pending--; drawPh();
+        }
+      });
+      kids.push(h('label',{class:'ph-add',for:'cf-photo'},'+ Снимка',fi));
+    }
+    phBox.replaceChildren(h('label',null,'Снимки (до '+MAX_PHOTOS+'), по-късно и билети, гривни, акредитации'),h('div',{class:'photos'},kids));
+  }
+  function close(){ if (!saved) added.forEach(r => Store.photoDel(r)); box.replaceChildren(); document.removeEventListener('keydown',onKey); $('#add').focus(); }
+  function onKey(e){ if (e.key==='Escape') close(); }
+  const form = h('form',{novalidate:true,onsubmit:e=>{
+    e.preventDefault();
+    if (pending){ err.textContent = 'Изчакай снимката да се запише.'; return; }
+    const o = { id: c ? c.id : '' , photos: photos.join('|') };
+    CN_KEYS.forEach(k => { if (k!=='photos') o[k] = inputs[k].value.trim(); });
+    if (!parseDate(o.date)){ err.textContent = 'Попълни датата, например 15.09.1991.'; inputs.date.focus(); return; }
+    if (o.end && !parseDate(o.end)){ err.textContent = 'Крайната дата не е разпозната.'; inputs.end.focus(); return; }
+    if (!o.artists && !o.event){ err.textContent = 'Попълни изпълнител или събитие.'; inputs.artists.focus(); return; }
+    const r = cnClean(o); saved = true; close(); cnUpsert(r); removedOrig.forEach(x => Store.photoDel(x));
+  }}, h('h2',null,c?'Редакция на концерт':'Нов концерт'), grid, err,
+     h('div',{class:'dacts'},h('button',{class:'btn',type:'button',onclick:close},'Откажи'),h('button',{class:'btn primary',type:'submit'},'Запази')));
+  const dlg = h('div',{class:'dialog',role:'dialog','aria-modal':'true','aria-label':c?'Редакция на концерт':'Нов концерт'},form);
+  const ov = h('div',{class:'overlay',onmousedown:e=>{ if (e.target===ov) close(); }},dlg);
+  grid.append(phBox); drawPh(); box.replaceChildren(ov); document.addEventListener('keydown',onKey); inputs.date.focus();
+}
+function cnMatches(c){
+  if (CN.year && c.date.slice(0,4)!==CN.year) return false;
+  if (CN.kind && c.kind!==CN.kind) return false;
+  const q = norm(CN.q); if (!q) return true;
+  return norm([fmtDate(c.date),c.artists,c.support,c.event,c.venue,c.city,c.country,c.with,c.notes,c.program].join(' ')).includes(q);
+}
+function cnBars(items, empty){ return bars(items, empty); }
+function cnRender(){
+  const main = $('#main'); if (!main || !isConcert()) return;
+  const v = S.view;
+  const slot = main.querySelector('[data-cn]');
+  if (!slot) return;
+  slot.replaceChildren();
+  if (CN.loading || CN.key===''){ slot.append(h('p',{class:'hint'},'Зареждам…')); return; }
+  const counts = cnCounts();
+  if (v==='c-list'){
+    const years = [...new Set(CN.list.map(c=>c.date.slice(0,4)))].sort();
+    const ysel = main.querySelector('#c-y');
+    if (ysel && ysel.options.length!==years.length+1){ ysel.replaceChildren(h('option',{value:''},'Всички'),years.map(y=>h('option',{value:y},y))); ysel.value = CN.year; }
+    const list = CN.list.filter(cnMatches).sort((a,b)=>(a.date<b.date?-1:a.date>b.date?1:0)*(CN.desc?-1:1));
+    if (!list.length){ slot.append(h('div',{class:'empty'},CN.list.length?'Няма концерти по тези условия.':'Още няма записи.')); return; }
+    let cur = null;
+    list.forEach(c => {
+      const y = c.date.slice(0,4);
+      if (y!==cur){ cur = y; const n = list.filter(x=>x.date.slice(0,4)===y).length; slot.append(h('div',{class:'season'},h('h2',null,y,h('small',null,n+(n===1?' събитие':' събития'))))); }
+      slot.append(cnCard(c, counts));
+    });
+  } else if (v==='c-stats'){
+    const by = f => { const m = new Map(); CN.list.forEach(c => { const k = f(c); if (!k) return; const e = m.get(norm(k))||{name:k,n:0}; e.n++; m.set(norm(k),e); }); return m; };
+    const years = [...by(c=>c.date.slice(0,4)).values()].sort((a,b)=>a.name<b.name?-1:1);
+    slot.append(
+      h('div',{class:'cols'},
+        h('section',{class:'panel'},h('h3',null,'Събития по години'),bars(years)),
+        h('section',{class:'panel'},h('h3',null,'По градове'),bars(top(by(c=>c.city),1e6)))),
+      h('div',{class:'cols'},
+        h('section',{class:'panel'},h('h3',null,'По държави'),bars(top(by(c=>c.country),1e6))),
+        h('section',{class:'panel'},h('h3',null,'По вид'),bars(top(by(c=>c.kind),1e6)))));
+  } else if (v==='c-artists'){
+    const arr = [...counts.values()].sort((a,b)=>b.n-a.n||a.name.localeCompare(b.name,'bg'));
+    slot.append(h('p',{class:'hint'},'Колко пъти съм гледал всеки изпълнител на живо: като главен, като съпорт или на фестивал. Натисни ред за датите.'));
+    slot.append(h('div',{class:'panel'},h('div',{class:'scroll10'},h('table',{class:'tbl cn'},
+      h('thead',null,h('tr',null,['#','Изпълнител','Пъти','От тях на фестивал'].map((x,i)=>h('th',null,x)))),
+      h('tbody',null,arr.map((e,i)=>h('tr',{class:'click',tabindex:'0',onclick:()=>cnArtist(e),onkeydown:ev=>{ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); cnArtist(e); } }},
+        h('td',null,String(i+1)),h('td',{class:'name cn-name'},h('div',{class:'cn-wrap'},h('span',{class:'cn-logo'},crest(e.name)),qt(e.name))),h('td',null,h('b',null,String(e.n))),h('td',null,String(e.fest)))))))));
+  } else {
+    const by = f => { const m = new Map(); CN.list.forEach(c => { const k = f(c); if (!k) return; const e = m.get(norm(k))||{name:k,n:0}; e.n++; m.set(norm(k),e); }); return m; };
+    slot.append(h('div',{class:'cols'},
+      h('section',{class:'panel'},h('h3',null,'Най-посещавани места'),bars(top(by(c=>c.venue&&(c.venue+(c.city?', '+c.city:''))),1e6))),
+      h('section',{class:'panel'},h('h3',null,'Фестивали'),bars(top(by(c=>c.kind==='Фестивал'?c.event:''),1e6),'Още няма фестивали.'))));
+  }
+}
+function cnArtist(e){
+  const prev = document.activeElement;
+  function close(){ ov.remove(); document.removeEventListener('keydown',onKey); if (prev && prev.focus) prev.focus(); }
+  function onKey(ev){ if (ev.key==='Escape') close(); }
+  const dlg = h('div',{class:'dialog',role:'dialog','aria-modal':'true','aria-label':e.name},
+    h('h2',null,qt(e.name)), h('p',{class:'hint'},e.n+(e.n===1?' път':' пъти')+' на живо'+(e.fest?', от тях '+e.fest+' на фестивал':'')+'.'),
+    h('div',{class:'scroll10'},e.items.map(c => h('div',{class:'mini'},h('span',null,cnRange(c)),h('span',null,qt(cnTitle(c)),h('small',{class:'hint'},' · '+cnPlace(c))),
+      h('button',{class:'link',type:'button',onclick:()=>{ close(); CN.open.add(c.id); S.view='c-list'; CN.q = fmtDate(c.date); buildChrome2(); }},'Подробности')))),
+    h('div',{class:'dacts'},h('button',{class:'btn',type:'button',onclick:close},'Затвори')));
+  const ov = h('div',{class:'overlay',onmousedown:ev=>{ if(ev.target===ov) close(); }},dlg);
+  document.body.append(ov); document.addEventListener('keydown',onKey);
+  dlg.querySelector('.dacts .btn').focus();
+}
+function buildConcerts(main){
+  if (S.view==='c-list'){
+    const ysel = h('select',{id:'c-y',onchange:e=>{ CN.year = e.target.value; cnRender(); }},h('option',{value:''},'Всички'));
+    const order = h('button',{class:'btn',type:'button',onclick:()=>{ CN.desc = !CN.desc; order.textContent = CN.desc?'Най-новите първи':'Най-старите първи'; cnRender(); }},CN.desc?'Най-новите първи':'Най-старите първи');
+    main.append(h('div',{class:'filters'},
+      h('div',{class:'wide'},h('label',{for:'c-q'},'Търси'),h('input',{id:'c-q',type:'search',placeholder:'Изпълнител, събитие, място, град, спомен…',value:CN.q,oninput:e=>{ CN.q = e.target.value; cnRender(); }})),
+      h('div',null,h('label',{for:'c-y'},'Година'),ysel),
+      h('div',null,h('label',{for:'c-t'},'Вид'),h('select',{id:'c-t',onchange:e=>{ CN.kind = e.target.value; cnRender(); }},h('option',{value:''},'Всички'),h('option',{value:'Концерт'},'Концерт'),h('option',{value:'Фестивал'},'Фестивал'))),
+      order),
+      h('p',{class:'hint'},'Подредено по дата. Числото до изпълнителя показва колко пъти си го гледал на живо.'));
+  }
+  main.append(h('div',{'data-cn':'1'}));
+  cnEnsure().then(() => cnRender());
+  cnRender();
 }
 function buildChrome2(){
   document.querySelectorAll('#tabs .tab').forEach(b => b.setAttribute('aria-selected', b.dataset.k===S.view ? 'true':'false'));
@@ -867,7 +1116,7 @@ function buildMain(){
 
 /* ---------- render ---------- */
 function refreshAll(){
-  FULLMAP = null; renderTiles(); if (isConcert()) return; updateLists();
+  FULLMAP = null; renderTiles(); if (isConcert()){ cnEnsure(); return; } updateLists();
   if (S.view==='diary'){ updateSelects(); renderList(); }
   else if (S.view==='stats') renderStats();
   else if (S.view==='teams') renderTeam();
@@ -877,7 +1126,8 @@ function refreshAll(){
 function renderTiles(){
   if (isConcert()){
     const bx = $('#tiles'); bx.replaceChildren();
-    ['Концерта','Фестивала','Изпълнителя','Града','Държави'].forEach(l => bx.append(h('div',{class:'tile'},h('b',null,'0'),h('span',null,l))));
+    const L = CN.list, u = f => new Set(L.map(f).filter(Boolean).map(norm)).size;
+    [[L.filter(c=>c.kind!=='Фестивал').length,'Концерта'],[L.filter(c=>c.kind==='Фестивал').length,'Фестивала'],[cnCounts().size,'Изпълнителя'],[u(c=>c.city),'Града'],[u(c=>c.country),'Държави']].forEach(([n,l]) => bx.append(h('div',{class:'tile'},h('b',null,String(n)),h('span',null,l))));
     return;
   }
   const { rows, demo } = current();
