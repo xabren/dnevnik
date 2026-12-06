@@ -322,11 +322,11 @@ function checkDark(img){
   try{
     const n=48, c=document.createElement('canvas'); c.width=n; c.height=n;
     const x=c.getContext('2d',{willReadFrequently:true}); x.drawImage(img,0,0,n,n);
-    const d=x.getImageData(0,0,n,n).data; let w=0,l=0,clear=0,ringN=0,ringDark=0;
+    const d=x.getImageData(0,0,n,n).data; let w=0,l=0,clear=0,ringN=0,ringDark=0,sat=0;
     for(let py=0;py<n;py++) for(let px=0;px<n;px++){
       const i=(py*n+px)*4, a=d[i+3]/255, lum=(0.2126*d[i]+0.7152*d[i+1]+0.0722*d[i+2])/255;
       if(a<.98) clear++;
-      if(a>.15){ w+=a; l+=a*lum; }
+      if(a>.15){ w+=a; l+=a*lum; sat+=a*(Math.max(d[i],d[i+1],d[i+2])-Math.min(d[i],d[i+1],d[i+2]))/255; }
       const r=Math.hypot(px-n/2+.5,py-n/2+.5)/(n/2);
       if(r>.78 && a>.5){ ringN++; if(lum<.3) ringDark++; }
     }
@@ -334,7 +334,7 @@ function checkDark(img){
     const globalDark = w>0 && l/w<0.42;
     const ringIsDark = ringN>12 && ringDark/ringN>0.5;
     if(globalDark || ringIsDark) img.classList.add('plate');
-    else if(w>0 && l/w>0.85) img.classList.add('lt');
+    else if(w>0 && l/w>0.75 && sat/w<0.12) img.classList.add('lt');
   }catch(e){}
 }
 /* Емблема по период: за някои отбори логото зависи от годината на мача (файлът е в logos/ с посоченото име). */
@@ -910,6 +910,16 @@ function cnProgram(text){
   const lines = String(text||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
   return h('div',{class:'lus'}, lines.map(l => { const i = l.indexOf(':'); return i>0 ? h('div',{class:'lu'},h('b',null,l.slice(0,i)+':'),' ',cnJoin(l.slice(i+1)).join(', ')) : h('div',{class:'lu'},l); }));
 }
+/* Ако за изпълнителя има няколко логота (Име.png, Име 2.png, Име 3.png), всеки негов концерт получава следващото по ред. */
+function cnLogoName(c, main, counts){
+  if (c.kind==='Фестивал') return c.event || main;
+  if (!main) return main;
+  const vs = [main];
+  for (let i=2; i<=8 && LOGOS.has(norm(main+' '+i)); i++) vs.push(main+' '+i);
+  if (vs.length<2) return main;
+  const e = counts.get(norm(main)), idx = e ? e.items.findIndex(x => x.id===c.id) : -1;
+  return idx>=0 ? vs[idx % vs.length] : main;
+}
 function cnCard(c, counts){
   const open = CN.open.has(c.id), acts = cnJoin(c.artists), main = acts[0] || c.event || '';
   const n = acts.length ? Math.max(...acts.map(a => (counts.get(norm(a))||{n:0}).n)) : 0;
@@ -919,7 +929,7 @@ function cnCard(c, counts){
     h('div',{class:'m-head'},h('span',null,h('b',null,c.kind),ph.length?h('span',{class:'m-ph','aria-label':ph.length+' снимки'},'📷 '+ph.length):null),h('span',null,cnRange(c))),
     h('div',{class:'m-body cn-body'},
       h('div',{class:'m-center'},
-        h('div',{class:'cn-top'},crest(c.kind==='Фестивал'?(c.event||main):main)),
+        h('div',{class:'cn-top'},crest(cnLogoName(c,main,counts))),
         h('div',{class:'cn-title'},qt(cnTitle(c)),(c.kind==='Концерт'&&n>0)?h('span',{class:'cnt',title:'пъти на живо (концерти и фестивали)'},'×'+n):null),
         meta ? h('div',{class:'m-meta'},qt(meta)) : null,
         cnPlace(c) ? h('div',{class:'m-where'},cnPlace(c)) : null)),
