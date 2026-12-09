@@ -1063,7 +1063,7 @@ function cnRender(){
   if (v==='c-list'){
     const years = [...new Set(CN.list.map(c=>c.date.slice(0,4)))].sort();
     const ysel = main.querySelector('#c-y');
-    if (ysel && ysel.options.length!==years.length+1){ ysel.replaceChildren(h('option',{value:''},'Всички'),years.map(y=>h('option',{value:y},y))); ysel.value = CN.year; }
+    if (ysel && ysel.options.length!==years.length+1){ ysel.replaceChildren(h('option',{value:''},'Всички'),...years.map(y=>h('option',{value:y},y))); ysel.value = CN.year; }
     const list = CN.list.filter(cnMatches).sort((a,b)=>(a.date<b.date?-1:a.date>b.date?1:0)*(CN.desc?-1:1));
     if (!list.length){ slot.append(h('div',{class:'empty'},CN.list.length?'Няма концерти по тези условия.':'Още няма записи.')); return; }
     let cur = null;
