@@ -187,6 +187,11 @@ img.crest.plate{border-radius:50%;padding:7%;box-sizing:border-box;background:ra
 .cn-wrap{display:flex;align-items:center;gap:10px}
 .cn-body{display:block}
 .cn-top{width:min(100%,380px);height:min(52vw,230px);margin:4px auto 10px;display:flex;align-items:center;justify-content:center}
+.cn-top.multi{gap:14px}
+.cn-top.multi .crest{max-width:calc(50% - 7px)}
+.cn-top.multi[data-n="3"] .crest,.cn-top.multi[data-n="4"] .crest{max-width:calc(33% - 10px)}
+.cn-top.multi[data-n="4"]{flex-wrap:wrap}
+.cn-top.multi[data-n="4"] .crest{max-width:calc(50% - 7px);max-height:48%}
 .cn-top .crest{width:auto;height:auto;max-width:100%;max-height:100%}
 .cn-top img.crest.plate{border-radius:0;padding:0;background:none;filter:none}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .cn-top img.crest.plate{filter:invert(1) hue-rotate(180deg)}}
@@ -829,7 +834,7 @@ function openNotice(text){
   dlg.querySelector('.btn').focus();
 }
 /* ---------- концерти ---------- */
-const CN = { list:[], key:'', loading:false, q:'', year:'', kind:'', desc:false, open:new Set(), confirmDel:null, rev:null, ro:false, sel:'' };
+const CN = { list:[], key:'', loading:false, q:'', year:'', kind:'', desc:true, open:new Set(), confirmDel:null, rev:null, ro:false, sel:'' };
 const CN_HEAD = ['Дата','Крайна дата','Вид','Изпълнител','Съпорт и гости','Събитие','Място','Град','Държава','С кого','Любопитни неща','Програма (фестивал)','Снимки'];
 const CN_KEYS = ['date','end','kind','artists','support','event','venue','city','country','with','notes','program','photos'];
 function cnClean(o){
@@ -920,6 +925,11 @@ function cnLogoName(c, main, counts){
   const e = counts.get(norm(main)), idx = e ? e.items.findIndex(x => x.id===c.id) : -1;
   return idx>=0 ? vs[idx % vs.length] : main;
 }
+function cnTop(c, acts, main, counts){
+  const withLogo = c.kind==='Фестивал' ? [] : acts.filter(a => LOGOS.has(norm(a))).slice(0,4);
+  if (withLogo.length<2) return h('div',{class:'cn-top'},crest(cnLogoName(c,main,counts)));
+  return h('div',{class:'cn-top multi','data-n':String(withLogo.length)}, withLogo.map(a => crest(cnLogoName(c,a,counts))));
+}
 function cnCard(c, counts){
   const open = CN.open.has(c.id), acts = cnJoin(c.artists), main = acts[0] || c.event || '';
   const n = acts.length ? Math.max(...acts.map(a => (counts.get(norm(a))||{n:0}).n)) : 0;
@@ -929,7 +939,7 @@ function cnCard(c, counts){
     h('div',{class:'m-head'},h('span',null,h('b',null,c.kind),ph.length?h('span',{class:'m-ph','aria-label':ph.length+' снимки'},'📷 '+ph.length):null),h('span',null,cnRange(c))),
     h('div',{class:'m-body cn-body'},
       h('div',{class:'m-center'},
-        h('div',{class:'cn-top'},crest(cnLogoName(c,main,counts))),
+        cnTop(c,acts,main,counts),
         h('div',{class:'cn-title'},qt(cnTitle(c)),(c.kind==='Концерт'&&n>0)?h('span',{class:'cnt',title:'пъти на живо (концерти и фестивали)'},'×'+n):null),
         meta ? h('div',{class:'m-meta'},qt(meta)) : null,
         cnPlace(c) ? h('div',{class:'m-where'},cnPlace(c)) : null)),
