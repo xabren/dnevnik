@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Спорт и музика</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#17211b">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Дневник">
 <style>
 :root{
   /* Layout: one ledger column; season headings centered between rules; scoreboard numerals for results. */
@@ -215,6 +220,8 @@ img.crest.plate{border-radius:50%;padding:7%;box-sizing:border-box;background:ra
 .scroll10 .tbl th{position:sticky;top:0;background:var(--surface);z-index:1}
 .scroll10.bars{max-height:318px;padding-right:6px}
 @media (max-width:700px){.tiles.t5{grid-template-columns:repeat(3,1fr)}.mini{grid-template-columns:70px minmax(0,1fr)}.mini button{grid-column:1/-1;justify-self:start}}
+.hright{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+#install[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -224,7 +231,7 @@ img.crest.plate{border-radius:50%;padding:7%;box-sizing:border-box;background:ra
       <h1>Спорт и музика</h1>
       <p class="sub" id="sub">Мачовете, които съм гледал на живо, и какво помня от тях. Всеки запис получава общ номер, номер в сезона и пореден път за отборите и стадиона.</p>
     </div>
-    <div class="status" id="status" role="status" aria-live="polite">Зареждам…</div>
+    <div class="hright"><button class="btn" id="install" type="button" hidden>📱 Инсталирай на телефона</button><div class="status" id="status" role="status" aria-live="polite">Зареждам…</div></div>
   </header>
   <div class="sections" id="sections" role="tablist" aria-label="Раздел"></div>
   <section class="tiles" id="tiles" aria-label="Обобщение"></section>
@@ -1992,6 +1999,26 @@ function buildData(main){
 
 loadClubs();
 boot();
+})();
+
+/* ---------- инсталиране на телефона (PWA) ---------- */
+(function(){
+  const btn = document.getElementById('install'); if (!btn) return;
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if (standalone) return;
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(()=>{});
+  let deferred = null;
+  const ua = navigator.userAgent, ios = /iphone|ipad|ipod/i.test(ua), mobile = ios || /android/i.test(ua);
+  if (!mobile) return;
+  btn.hidden = false;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; });
+  addEventListener('appinstalled', () => { btn.hidden = true; });
+  btn.addEventListener('click', async () => {
+    if (deferred){ deferred.prompt(); try{ await deferred.userChoice; }catch(e){} deferred = null; return; }
+    alert(ios
+      ? 'Натисни бутона „Сподели“ (квадратче със стрелка) в Safari, после „Добави към началния екран“.'
+      : 'Отвори менюто на браузъра (три точки горе вдясно) и избери „Добави към началния екран“ или „Инсталирай приложението“.');
+  });
 })();
 </script>
 </body>
