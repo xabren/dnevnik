@@ -251,7 +251,7 @@ img.crest.plate{border-radius:50%;padding:7%;box-sizing:border-box;background:ra
 
 /* ---------- helpers ---------- */
 const pad = n => String(n).padStart(2,'0');
-const norm = s => String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
+const norm = s => String(s||'').trim().toLowerCase().replace(/\s+/g,' ').replace(/[\\\/:*?"<>|]/g,'_');
 function h(tag, attrs, ...kids){
   const e = document.createElement(tag);
   if (attrs) for (const [k,v] of Object.entries(attrs)){
