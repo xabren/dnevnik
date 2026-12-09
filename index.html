@@ -192,6 +192,9 @@ img.crest.plate{border-radius:50%;padding:7%;box-sizing:border-box;background:ra
 .cn-top.multi[data-n="3"] .crest,.cn-top.multi[data-n="4"] .crest{max-width:calc(33% - 10px)}
 .cn-top.multi[data-n="4"]{flex-wrap:wrap}
 .cn-top.multi[data-n="4"] .crest{max-width:calc(50% - 7px);max-height:48%}
+.cn-top.multi[data-n="5"],.cn-top.multi[data-n="6"],.cn-top.multi[data-n="7"],.cn-top.multi[data-n="8"]{flex-wrap:wrap;height:min(72vw,300px);align-content:center}
+.cn-top.multi[data-n="5"] .crest,.cn-top.multi[data-n="6"] .crest{max-width:calc(33% - 10px);max-height:46%}
+.cn-top.multi[data-n="7"] .crest,.cn-top.multi[data-n="8"] .crest{max-width:calc(25% - 11px);max-height:46%}
 .cn-top .crest{width:auto;height:auto;max-width:100%;max-height:100%}
 .cn-top img.crest.plate{border-radius:0;padding:0;background:none;filter:none}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .cn-top img.crest.plate{filter:invert(1) hue-rotate(180deg)}}
@@ -938,7 +941,7 @@ function cnLogoName(c, main, counts){
   return idx>=0 ? vs[idx % vs.length] : main;
 }
 function cnTop(c, acts, main, counts){
-  const withLogo = c.kind==='Фестивал' ? [] : acts.filter(a => CL().has(norm(a))).slice(0,4);
+  const withLogo = c.kind==='Фестивал' ? [] : acts.filter(a => CL().has(norm(a))).slice(0,8);
   if (withLogo.length<2) return h('div',{class:'cn-top'},crest(cnLogoName(c,main,counts),null,CL()));
   return h('div',{class:'cn-top multi','data-n':String(withLogo.length)}, withLogo.map(a => crest(cnLogoName(c,a,counts),null,CL())));
 }
