@@ -323,6 +323,9 @@ const S = { mode:'wait', loaded:false, reached:false, docs:new Map(), view:'diar
 
 const ui = {};
 let LOGOS = new Map();
+/* Лога на концертите са в отделна папка (logos-koncerti); докато тя е празна, се ползва общата logos. */
+let LOGOS_C = new Map();
+const CL = () => LOGOS_C.size ? LOGOS_C : LOGOS;
 function checkDark(img){
   try{
     const n=48, c=document.createElement('canvas'); c.width=n; c.height=n;
@@ -344,18 +347,19 @@ function checkDark(img){
 }
 /* Емблема по период: за някои отбори логото зависи от годината на мача (файлът е в logos/ с посоченото име). */
 const ERA_LOGOS = [{ team:'Шумен', to:'2000-12-31', logo:'Шумен (Волов)' }];
-function crest(name, iso){
+function crest(name, iso, map){
+  const M = map || LOGOS;
   const k = norm(name); if (!k) return null;
   const BAD = /[\\/:*?"<>|]/g;
-  const look = kk => LOGOS.get(kk) || LOGOS.get(kk.replace(BAD,'')) || LOGOS.get(kk.replace(BAD,'_')) || LOGOS.get(kk.replace(BAD,' ').replace(/\s+/g,' ').trim());
+  const look = kk => M.get(kk) || M.get(kk.replace(BAD,'')) || M.get(kk.replace(BAD,'_')) || M.get(kk.replace(BAD,' ').replace(/\s+/g,' ').trim());
   const era = iso && ERA_LOGOS.find(e => norm(e.team)===k && iso<=e.to);
   let file = (era && look(norm(era.logo))) || look(k) || look(norm(canon('team',name).name));
   if (!file){
     const strip = x => norm(x).replace(/\(.*?\)/g,' ').replace(/\s+(ii|iii|u\d{2})\b/g,' ').replace(/\s+/g,' ').trim();
-    const n = strip(name), keys = [...LOGOS.keys()];
+    const n = strip(name), keys = [...M.keys()];
     let hit = keys.find(x => strip(x)===n);
     if (!hit){ const c = keys.filter(x => strip(x).startsWith(n+' ')); if (c.length===1) hit = c[0]; }
-    if (hit) file = LOGOS.get(hit);
+    if (hit) file = M.get(hit);
   }
   if (file) return h('img',{class:'crest',src:file,alt:'',onload:e=>checkDark(e.target)});
   let hash = 0; for (const ch of k) hash = (hash*31 + ch.codePointAt(0)) >>> 0;
@@ -428,10 +432,10 @@ async function idbSet(k,v){ const db=await idb(); return new Promise((res,rej)=>
 
 /* ---------- reading and writing Machove.csv ---------- */
 const MIME = { png:'image/png', jpg:'image/jpeg', jpeg:'image/jpeg', svg:'image/svg+xml', webp:'image/webp', gif:'image/gif' };
-async function loadLogos(){
+async function loadLogoDirFS(name0){
   const next = new Map();
   try{
-    const ld = await DIR.getDirectoryHandle('logos');
+    const ld = await DIR.getDirectoryHandle(name0);
     for await (const [name, handle] of ld.entries()){
       const ext = (name.split('.').pop()||'').toLowerCase();
       if (handle.kind!=='file' || !MIME[ext]) continue;
@@ -439,8 +443,13 @@ async function loadLogos(){
       next.set(norm(name.replace(/\.[^.]+$/,'')), URL.createObjectURL(new Blob([f],{type:MIME[ext]})));
     }
   }catch(e){}
+  return next;
+}
+async function loadLogos(){
+  const next = await loadLogoDirFS('logos'), nextC = await loadLogoDirFS('logos-koncerti');
   LOGOS.forEach(u => { try{ URL.revokeObjectURL(u); }catch(e){} });
-  LOGOS = next;
+  LOGOS_C.forEach(u => { try{ URL.revokeObjectURL(u); }catch(e){} });
+  LOGOS = next; LOGOS_C = nextC;
 }
 async function writeFile(text){
   if (!backedUp){
@@ -579,16 +588,16 @@ async function dbxOpen(){
   setStatus('saved'); setSub(); refreshAll();
   dbxLoadLogos();
 }
-async function dbxLoadLogos(){
+async function dbxLoadLogoDir(dir, assign){
   let entries = [];
   try{
-    let r = await dbxRpc('files/list_folder',{path:'/logos',limit:2000});
+    let r = await dbxRpc('files/list_folder',{path:dir,limit:2000});
     entries = r.entries;
     while (r.has_more){ r = await dbxRpc('files/list_folder/continue',{cursor:r.cursor}); entries = entries.concat(r.entries); }
   }catch(e){ if (e.code!=='not_found') return; }
   const todo = entries.filter(x => x['.tag']==='file' && MIME[(x.name.split('.').pop()||'').toLowerCase()]);
   const next = new Map(); let i = 0, shown = 0;
-  const flush = () => { LOGOS = new Map(next); if (S.mode==='dbx') refreshAll(); };
+  const flush = () => { assign(new Map(next)); if (S.mode==='dbx') refreshAll(); };
   async function worker(){
     while (i < todo.length){
       const f = todo[i++], ext = f.name.split('.').pop().toLowerCase();
@@ -609,9 +618,12 @@ async function dbxLoadLogos(){
   await Promise.all([worker(),worker(),worker(),worker(),worker(),worker()]);
   flush();
 }
+async function dbxLoadLogos(){
+  await Promise.all([ dbxLoadLogoDir('/logos', m => { LOGOS = m; }), dbxLoadLogoDir('/logos-koncerti', m => { LOGOS_C = m; }) ]);
+}
 function dbxLogout(){
   DBXS.acc = null; DBXS.refresh = null; DBXS.rev = null; dbxSaveTokens();
-  S.mode = 'dbx-connect'; S.loaded = false; S.docs = new Map(); LOGOS = new Map();
+  S.mode = 'dbx-connect'; S.loaded = false; S.docs = new Map(); LOGOS = new Map(); LOGOS_C = new Map();
   setStatus('connect_dbx'); setSub(); buildChrome2();
 }
 function dbxConnectPanel(){
@@ -920,15 +932,15 @@ function cnLogoName(c, main, counts){
   if (c.kind==='Фестивал') return c.event || main;
   if (!main) return main;
   const vs = [main];
-  for (let i=2; i<=8 && LOGOS.has(norm(main+' '+i)); i++) vs.push(main+' '+i);
+  for (let i=2; i<=8 && CL().has(norm(main+' '+i)); i++) vs.push(main+' '+i);
   if (vs.length<2) return main;
   const e = counts.get(norm(main)), idx = e ? e.items.findIndex(x => x.id===c.id) : -1;
   return idx>=0 ? vs[idx % vs.length] : main;
 }
 function cnTop(c, acts, main, counts){
-  const withLogo = c.kind==='Фестивал' ? [] : acts.filter(a => LOGOS.has(norm(a))).slice(0,4);
-  if (withLogo.length<2) return h('div',{class:'cn-top'},crest(cnLogoName(c,main,counts)));
-  return h('div',{class:'cn-top multi','data-n':String(withLogo.length)}, withLogo.map(a => crest(cnLogoName(c,a,counts))));
+  const withLogo = c.kind==='Фестивал' ? [] : acts.filter(a => CL().has(norm(a))).slice(0,4);
+  if (withLogo.length<2) return h('div',{class:'cn-top'},crest(cnLogoName(c,main,counts),null,CL()));
+  return h('div',{class:'cn-top multi','data-n':String(withLogo.length)}, withLogo.map(a => crest(cnLogoName(c,a,counts),null,CL())));
 }
 function cnCard(c, counts){
   const open = CN.open.has(c.id), acts = cnJoin(c.artists), main = acts[0] || c.event || '';
@@ -1073,7 +1085,7 @@ function cnRender(){
     slot.append(h('div',{class:'panel'},h('div',{class:'scroll10'},h('table',{class:'tbl cn'},
       h('thead',null,h('tr',null,['#','Изпълнител','Пъти','От тях на фестивал'].map((x,i)=>h('th',null,x)))),
       h('tbody',null,arr.map((e,i)=>h('tr',{class:'click',tabindex:'0',onclick:()=>cnArtist(e),onkeydown:ev=>{ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); cnArtist(e); } }},
-        h('td',null,String(i+1)),h('td',{class:'name cn-name'},h('div',{class:'cn-wrap'},h('span',{class:'cn-logo'},crest(e.name)),qt(e.name))),h('td',null,h('b',null,String(e.n))),h('td',null,String(e.fest)))))))));
+        h('td',null,String(i+1)),h('td',{class:'name cn-name'},h('div',{class:'cn-wrap'},h('span',{class:'cn-logo'},crest(e.name,null,CL())),qt(e.name))),h('td',null,h('b',null,String(e.n))),h('td',null,String(e.fest)))))))));
   } else {
     const by = f => { const m = new Map(); CN.list.forEach(c => { const k = f(c); if (!k) return; const e = m.get(norm(k))||{name:k,n:0}; e.n++; m.set(norm(k),e); }); return m; };
     slot.append(h('div',{class:'cols'},
@@ -1958,7 +1970,7 @@ function buildData(main){
     where = [h('section',{class:'panel'},h('h3',null,S.mode==='dbx'?'Dropbox':S.mode==='db'?'Облак':'Това устройство'),
       h('p',null,S.mode==='dbx' ? 'Мачовете, логата и снимките са в папка „Apps/Dnevnik-na-machovete“ в Dropbox: Machove.csv, logos и photos. Виждат се от телефона и от компютъра. Machove.csv се отваря и в Excel.' : S.mode==='db' ? 'Мачовете и снимките са в твоя частен облачен запис. Виждаш ги от телефона и от компютъра, когато си влязъл със същия профил.' : 'Мачовете и снимките са само в този браузър на това устройство. Свали копие от време на време.'),
       S.mode==='local' ? h('p',{class:'hint'},'Ако изтриеш данните на сайта от настройките на браузъра, записите се губят.') : null,
-      S.mode==='dbx' ? h('p',{class:'hint'},'Лога можеш да слагаш и направо в подпапка „logos“ в Dropbox. Името на файла е името на отбора.') : null,
+      S.mode==='dbx' ? h('p',{class:'hint'},'Лога можеш да слагаш и направо в подпапка „logos“ в Dropbox. Името на файла е името на отбора. Логата на групите за концертите са в отделна подпапка „logos-koncerti“.') : null,
       S.mode==='dbx' ? h('p',null,h('button',{class:'btn',type:'button',onclick:async()=>{ try{ await dbxOpen(); msg.textContent='Презаредено от Dropbox.'; }catch(e){ msg.textContent='Не успях да презаредя от Dropbox.'; } }},'Презареди от Dropbox'),' ',h('button',{class:'btn danger',type:'button',onclick:dbxLogout},'Откачи Dropbox от това устройство')) : null),
       h('section',{class:'panel'},h('h3',null,'Лога на отборите'),
         h('p',null,'Избери картинки (PNG, JPG, SVG или WEBP). Името на файла е името на отбора точно както е в дневника, например „ЦСКА.png“. Може да избереш много файлове наведнъж. Отборите без лого получават цветен кръг с инициали.'),
