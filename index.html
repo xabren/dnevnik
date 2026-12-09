@@ -941,7 +941,7 @@ function cnLogoName(c, main, counts){
   return idx>=0 ? vs[idx % vs.length] : main;
 }
 function cnTop(c, acts, main, counts){
-  const withLogo = c.kind==='Фестивал' ? [] : acts.filter(a => CL().has(norm(a))).slice(0,8);
+  const withLogo = c.kind==='Фестивал' ? [] : acts.flatMap(a => a.split(/\s+и група\s+/i)).filter(a => CL().has(norm(a))).slice(0,8);
   if (withLogo.length<2) return h('div',{class:'cn-top'},crest(cnLogoName(c,main,counts),null,CL()));
   return h('div',{class:'cn-top multi','data-n':String(withLogo.length)}, withLogo.map(a => crest(cnLogoName(c,a,counts),null,CL())));
 }
