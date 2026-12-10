@@ -366,9 +366,13 @@ function crest(name, iso, map){
   let file = (era && look(norm(era.logo))) || look(k) || look(norm(canon('team',name).name));
   if (!file){
     const strip = x => norm(x).replace(/\(.*?\)/g,' ').replace(/\s+(ii|iii|u\d{2})\b/g,' ').replace(/\s+/g,' ').trim();
-    const n = strip(name), keys = [...M.keys()];
-    let hit = keys.find(x => strip(x)===n);
-    if (!hit){ const c = keys.filter(x => strip(x).startsWith(n+' ')); if (c.length===1) hit = c[0]; }
+    const keys = [...M.keys()]; let hit = null;
+    for (const nm of [name, canon('team',name).name]){
+      const n = strip(nm); if (!n) continue;
+      hit = keys.find(x => strip(x)===n);
+      if (!hit){ const c = keys.filter(x => strip(x).startsWith(n+' ')); if (c.length===1) hit = c[0]; }
+      if (hit) break;
+    }
     if (hit) file = M.get(hit);
   }
   if (file) return h('img',{class:'crest',src:file,alt:'',onload:e=>checkDark(e.target)});
@@ -1262,7 +1266,7 @@ function matchCard(r, demo){
   const m = r.m, open = S.open.has(m.id);
   const meta = [m.tour, m.round, m.extra && ('след '+m.extra), m.first && ('първа среща '+m.first)].filter(Boolean).join(' · ');
   const where = [m.stadium, m.city, m.country].filter(Boolean);
-  const det = [['С кого',qt(m.with)],['Любопитни факти и спомени',qt(m.notes)],['Състави',fmtLineups(qt(full(m.lineups)))],['Голмайстори',fmtScorers(qt(full(m.scorers)))],['Съдия',qt(m.referee)],['Публика',m.crowd]].filter(x=>x[1]);
+  const det = [['С кого',qt(m.with)],['Любопитни факти и спомени',qt(m.notes)],['Състави',fmtLineups(qt(full(m.lineups)))],['Голмайстори',fmtScorers(qt(full(m.scorers)))],['Съдия',qt(m.referee)],['Публика',fmtCrowd(m.crowd)]].filter(x=>x[1]);
   const clip = t => { t = String(t).replace(/\s+/g,' ').trim(); return t.length>240 ? t.slice(0,240).replace(/\s+\S*$/,'')+'…' : t; };
   const card = h('article',{class:'match'},
     h('div',{class:'m-head'},h('span',null,h('b',null,'№ '+r.no),' · '+r.sn+'-и в сезона',photoRefs(m).length?h('span',{class:'m-ph','aria-label':photoRefs(m).length+' снимки'},'📷 '+photoRefs(m).length):null),h('span',null,fmtDate(m.date))),
@@ -1396,7 +1400,8 @@ const ALIASES = {
     'г. аспарухов':'Георги Аспарухов',
     'герена':'Георги Аспарухов',
     'лудогорец арена':'Хювефарма Арена',
-    'джузепе меаца':'Сан Сиро',
+    'джузепе меаца':'Джузепе Меаца (Сан Сиро)',
+    'сан сиро':'Джузепе Меаца (Сан Сиро)',
     'schauinsland-reisen-arena':'Шауинзланд-Райзен Арена',
     'шауинсланд райзен':'Шауинзланд-Райзен Арена',
     'панчарево (база)':'база Панчарево'
@@ -1654,6 +1659,8 @@ function renderTeam(){
 /* ---------- scorers ranking ---------- */
 /* Ръкописната класация на Иво (голове преди дневника) се слага тук: { 'цска': [{name:'Име Фамилия', n:5}], 'българия': [...] } */
 const HANDWRITTEN = {};
+/* Публика: 28000 -> 28 000 (с непрекъсваем интервал, за да не се къса на два реда). */
+function fmtCrowd(v){ const t = String(v||'').trim(); return /^\d{4,}$/.test(t) ? t.replace(/\B(?=(\d{3})+(?!\d))/g,'\u00a0') : t; }
 function scorerRanking(rows, teamKey){
   const mp = new Map(); let unknown = 0, withData = 0;
   rows.forEach(r => {
@@ -1661,8 +1668,9 @@ function scorerRanking(rows, teamKey){
     goals.forEach(g => {
       if (g.og) return;
       if (!g.teamKey){ unknown++; return; }
-      if (g.teamKey!==teamKey) return;
-      const k = norm(g.name), e = mp.get(k)||{name:g.name,n:0,pens:0,games:new Map(),hand:0};
+      const other = teamKey==='*';
+      if (other ? (g.teamKey==='цска'||g.teamKey==='българия') : g.teamKey!==teamKey) return;
+      const k = other ? norm(g.name)+'|'+g.teamKey : norm(g.name), e = mp.get(k)||{name:other ? g.name+' ('+canon('team',g.teamName).name+')' : g.name,n:0,pens:0,games:new Map(),hand:0};
       e.n++; if (g.pen) e.pens++;
       (e.games.get(r.m.id)||e.games.set(r.m.id,{m:r.m,mins:[]}).get(r.m.id)).mins.push(g.min+(g.pen?' (д)':''));
       mp.set(k,e);
@@ -1671,7 +1679,7 @@ function scorerRanking(rows, teamKey){
   (HANDWRITTEN[teamKey]||[]).forEach(x => { const k = norm(full(x.name)), e = mp.get(k)||{name:full(x.name),n:0,pens:0,games:new Map(),hand:0}; e.hand += x.n; mp.set(k,e); });
   /* „Стоичков“ без име се слива с единствения „Христо Стоичков“ в същия отбор. */
   const lastW = n => { const w = n.trim().split(/\s+/); return norm(w[w.length-1]); };
-  [...mp.entries()].forEach(([k,e]) => {
+  if (teamKey!=='*') [...mp.entries()].forEach(([k,e]) => {
     if (/\s/.test(e.name.trim())) return;
     const c = [...mp.entries()].filter(([k2,e2]) => k2!==k && /\s/.test(e2.name.trim()) && lastW(e2.name)===k);
     if (c.length!==1) return;
@@ -1711,14 +1719,15 @@ function renderScorers(){
   rows.forEach(r => parseScorers(r.m).forEach(g => { if (g.teamKey && !g.og){ const c = canon('team',g.teamName); teams.set(c.key,c.name); } }));
   Object.keys(HANDWRITTEN).forEach(k => { if (!teams.has(k)) teams.set(k,k); });
   if (!teams.size){ box.append(h('p',{class:'note'},'Още няма мачове с попълнено поле „Голмайстори“. Попълни го във формата, например: 1:0 Име Фамилия 27\'; 1:1 Име Фамилия 45+2\'.')); return; }
+  teams.set('*','Други');
   if (!teams.has(S.scTeam)) S.scTeam = teams.has('цска') ? 'цска' : [...teams.keys()][0];
-  const quick = ['цска','българия'].filter(k=>teams.has(k));
+  const quick = ['цска','българия','*'].filter(k=>teams.has(k));
   const sel = h('select',{'aria-label':'Избери отбор',onchange:e=>{ S.scTeam=e.target.value; S.scOpen=null; renderScorers(); }},
     [...teams.entries()].sort((a,b)=>a[1].localeCompare(b[1],'bg')).map(([k,n])=>{ const o=h('option',{value:k},n); if(k===S.scTeam) o.selected=true; return o; }));
   box.append(h('div',{class:'pills',role:'group','aria-label':'Отбор'},quick.map(k=>h('button',{class:'pill',type:'button','aria-pressed':k===S.scTeam?'true':'false',onclick:()=>{ S.scTeam=k; S.scOpen=null; renderScorers(); }},teams.get(k))),h('span',{class:'sel-wrap'},sel)));
   if (demo) box.append(h('div',{class:'note'},'Това са примерни записи.'));
   const R = scorerRanking(rows, S.scTeam), hasHand = R.list.some(e=>e.hand);
-  box.append(h('p',{class:'hint'},'Колко гола е вкарал всеки играч за '+teams.get(S.scTeam)+' в мачовете, които Иво е гледал на живо. Автоголовете не се броят. Преброени са '+R.withData+' мача с попълнени голмайстори.'+(R.unknown?' '+R.unknown+' гола не могат да се отнесат към отбор (липсва резултат пред гола или отбор в скоби).':'')));
+  box.append(h('p',{class:'hint'},'Колко гола е вкарал всеки играч за '+(S.scTeam==='*'?'всички останали отбори (освен ЦСКА и България, с отбора в скоби)':teams.get(S.scTeam))+' в мачовете, които Иво е гледал на живо. Автоголовете не се броят. Преброени са '+R.withData+' мача с попълнени голмайстори.'+(R.unknown?' '+R.unknown+' гола не могат да се отнесат към отбор (липсва резултат пред гола или отбор в скоби).':'')));
   if (!R.list.length){ box.append(h('p',{class:'note'},'Няма гол за този отбор.')); return; }
   const head = ['#','Играч','Голове','Мачове с гол','Дузпи'].concat(hasHand?['От дневника','Преди дневника']:[]);
   box.append(h('section',{class:'panel'},h('div',{class:'scroll10'},h('table',{class:'tbl sc'},
