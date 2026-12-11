@@ -356,7 +356,7 @@ function checkDark(img){
   }catch(e){}
 }
 /* Емблема по период: за някои отбори логото зависи от годината на мача (файлът е в logos/ с посоченото име). */
-const ERA_LOGOS = [{ team:'Шумен', to:'2000-12-31', logo:'Шумен (Волов)' }];
+const ERA_LOGOS = [{ team:'Шумен', to:'2000-12-31', logo:'Шумен (Волов)' }, { team:'Етър', to:'2002-12-31', logo:'Етър (до 2002)' }];
 function crest(name, iso, map){
   const M = map || LOGOS;
   const k = norm(name); if (!k) return null;
