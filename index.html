@@ -936,6 +936,14 @@ function cnRange(c){
   return a.slice(3)===b.slice(3) ? a.slice(0,2)+'–'+b : a+' – '+b;
 }
 function cnTitle(c){ return c.kind==='Фестивал' ? (c.event||'Фестивал') : cnJoin(c.artists).join(' & '); }
+/* Едно и също място с различни имена през годините: в статистиката е с настоящото име; концертът пази името си. */
+const CN_VENUE = {
+  'стадион „васил левски“':'Национален стадион „Васил Левски“',
+  'арена „армеец“':'зала Арена 8888',
+  'арена софия':'зала Арена 8888',
+  'arena 8888':'зала Арена 8888'
+};
+const cnVenueLabel = c => { if (!c.venue) return ''; const v = CN_VENUE[norm(c.venue)] || c.venue; return v + (c.city ? ', '+c.city : ''); };
 function cnPlace(c){ return [c.venue,c.city,c.country].filter(Boolean).join(', '); }
 function cnProgram(text){
   const lines = String(text||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
@@ -1097,13 +1105,13 @@ function cnRender(){
     const arr = [...counts.values()].sort((a,b)=>b.n-a.n||a.name.localeCompare(b.name,'bg'));
     slot.append(h('p',{class:'hint'},'Колко пъти съм гледал всеки изпълнител на живо: като главен, като съпорт или на фестивал. Натисни ред за датите.'));
     slot.append(h('div',{class:'panel'},h('div',{class:'scroll10'},h('table',{class:'tbl cn'},
-      h('thead',null,h('tr',null,['#','Изпълнител','Пъти','От тях на фестивал'].map((x,i)=>h('th',null,x)))),
+      h('thead',null,h('tr',null,['#','Изпълнител','Пъти','От тях на фестивал','Първо гледане'].map((x,i)=>h('th',null,x)))),
       h('tbody',null,arr.map((e,i)=>h('tr',{class:'click',tabindex:'0',onclick:()=>cnArtist(e),onkeydown:ev=>{ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); cnArtist(e); } }},
-        h('td',null,String(i+1)),h('td',{class:'name cn-name'},h('div',{class:'cn-wrap'},h('span',{class:'cn-logo'},crest(e.name,null,CL())),qt(e.name))),h('td',null,h('b',null,String(e.n))),h('td',null,String(e.fest)))))))));
+        h('td',null,String(i+1)),h('td',{class:'name cn-name'},h('div',{class:'cn-wrap'},h('span',{class:'cn-logo'},crest(e.name,null,CL())),qt(e.name))),h('td',null,h('b',null,String(e.n))),h('td',null,String(e.fest)),h('td',null,fmtDate(e.items[0].date)))))))));
   } else {
     const by = f => { const m = new Map(); CN.list.forEach(c => { const k = f(c); if (!k) return; const e = m.get(norm(k))||{name:k,n:0}; e.n++; m.set(norm(k),e); }); return m; };
     slot.append(h('div',{class:'cols'},
-      h('section',{class:'panel'},h('h3',null,'Най-посещавани места'),bars(top(by(c=>c.venue&&(c.venue+(c.city?', '+c.city:''))),1e6))),
+      h('section',{class:'panel'},h('h3',null,'Най-посещавани места'),bars(top(by(cnVenueLabel),1e6))),
       h('section',{class:'panel'},h('h3',null,'Фестивали'),bars(top(by(c=>c.kind==='Фестивал'?c.event:''),1e6),'Още няма фестивали.'))));
   }
 }
@@ -1112,7 +1120,7 @@ function cnArtist(e){
   function close(){ ov.remove(); document.removeEventListener('keydown',onKey); if (prev && prev.focus) prev.focus(); }
   function onKey(ev){ if (ev.key==='Escape') close(); }
   const dlg = h('div',{class:'dialog',role:'dialog','aria-modal':'true','aria-label':e.name},
-    h('h2',null,qt(e.name)), h('p',{class:'hint'},e.n+(e.n===1?' път':' пъти')+' на живо'+(e.fest?', от тях '+e.fest+' на фестивал':'')+'.'),
+    h('h2',null,qt(e.name)), h('p',{class:'hint'},e.n+(e.n===1?' път':' пъти')+' на живо'+(e.fest?', от тях '+e.fest+' на фестивал':'')+'. Първо гледане: '+fmtDate(e.items[0].date)+'.'),
     h('div',{class:'scroll10'},e.items.map(c => h('div',{class:'mini'},h('span',null,cnRange(c)),h('span',null,qt(cnTitle(c)),h('small',{class:'hint'},' · '+cnPlace(c))),
       h('button',{class:'link',type:'button',onclick:()=>{ close(); CN.open.add(c.id); S.view='c-list'; CN.q = fmtDate(c.date); buildChrome2(); }},'Подробности')))),
     h('div',{class:'dacts'},h('button',{class:'btn',type:'button',onclick:close},'Затвори')));
@@ -1173,7 +1181,7 @@ function buildMain(){
 
 /* ---------- render ---------- */
 function refreshAll(){
-  FULLMAP = null; renderTiles(); if (isConcert()){ cnEnsure(); return; } updateLists();
+  FULLMAP = null; TOURCNT = null; renderTiles(); if (isConcert()){ cnEnsure(); return; } updateLists();
   if (S.view==='diary'){ updateSelects(); renderList(); }
   else if (S.view==='stats') renderStats();
   else if (S.view==='teams') renderTeam();
@@ -1339,8 +1347,46 @@ function renderStats(){
     h('div',{class:'cols'},
       h('section',{class:'panel'},h('h3',null,'Държави'),bars(top(tally(rows,r=>[r.m.country]),1e6))),
       h('section',{class:'panel'},h('h3',null,'Надпревари'),bars(top(tally(rows,r=>[r.m.tour],'tour'),1e6)))),
-    h('section',{class:'panel'},h('h3',null,'Мачове по сезони'),bars(perSeason))
+    h('section',{class:'panel'},h('h3',null,'Мачове по сезони'),bars(perSeason)),
+    firstLivePanel(rows),
+    firstCskaPanel()
   );
+}
+/* Първи мач на живо за всеки отбор: най-ранният мач от дневника. */
+function firstLivePanel(rows){
+  const mp = new Map();
+  rows.slice().sort((a,b)=>a.m.date<b.m.date?-1:a.m.date>b.m.date?1:0).forEach(r => [r.m.home,r.m.away].forEach(v => {
+    const c = canon('team',v); if (!c.key) return;
+    const e = mp.get(c.key); if (e) e.n++; else mp.set(c.key,{name:c.name,n:1,m:r.m});
+  }));
+  const FAV = ['ЦСКА','Манчестър Юнайтед','Вердер Бремен','Интер','България'];
+  const all = [...mp.values()].sort((a,b)=>b.n-a.n||a.name.localeCompare(b.name,'bg'));
+  const favs = FAV.map(f=>all.find(e=>e.name===f)).filter(Boolean);
+  const list = favs.concat(all.filter(e=>!favs.includes(e)));
+  const txt = m => cardName(m.home,m.date)+' '+m.score+' '+cardName(m.away,m.date);
+  return h('section',{class:'panel'},h('h3',null,'Първи мач на живо по отбор'),
+    h('p',{class:'hint'},'Най-ранният мач от дневника за всеки отбор. Най-отгоре са ЦСКА, Манчестър Юнайтед, Вердер, Интер и България, после останалите по брой гледани мачове.'),
+    h('div',{class:'scroll10'},h('table',{class:'tbl'},
+      h('thead',null,h('tr',null,['Отбор','Първи мач','Мачове'].map(x=>h('th',null,x)))),
+      h('tbody',null,list.map(e=>h('tr',null,h('td',{class:'name'},e.name),h('td',null,fmtDate(e.m.date)+' · '+txt(e.m)),h('td',null,String(e.n))))))));
+}
+/* Първият мач на ЦСКА с баща му (25.05.1983): извън общата статистика, данни от fccska.com. */
+function firstCskaPanel(){
+  const kv = [
+    ['Мач','ЦСКА „Септемврийско знаме“ – Черно море (Варна) 3:0'],
+    ['Дата','25.05.1983, 18:00'],
+    ['Турнир','„А“ републиканска футболна група 1982/83, 26-и кръг'],
+    ['Стадион','Народна армия, София'],
+    ['Зрители','8\u00a0000'],
+    ['Съдия','Кирил Харизанов'],
+    ['Треньор на ЦСКА','Борис Станков'],
+    ['Голмайстори',"28' Радослав Здравков (дузпа); 60' Георги Славков; 64' Георги Славков"],
+    ['ЦСКА',"1 Георги Велинов, 2 Красимир Безински, 5 Георги Димитров – Джеки, 4 Васил Тинчев, 3 Янчо Богомилов (46' Динко Димитров), 10 Пламен Марков (74' Спас Джевизов), 7 Цветан Йончев, 6 Радослав Здравков, 8 Ружди Керимов, 9 Георги Славков, 11 Стойчо Младенов"],
+    ['Черно море',"1 Борис Манолков, 6 Валери Пейчев, 2 Иван Дончев, 3 Тодор Марев, 4 Светозар Светозаров, 5 Иван Иванов, 7 Пламен Ганев, 8 Георги Кондов, 9 Георги Попов, 10 Милен Бакърджиев (48' Красимир Диамандиев), 11 Иван Войчев (74' Верони Страшников)"]
+  ];
+  return h('section',{class:'panel'},h('h3',null,'Първият мач на ЦСКА (с баща ми)'),
+    h('p',{class:'hint'},'Този мач не е в общата статистика, защото дневникът започва по-късно. Данни: ',h('a',{href:'https://fccska.com/game/m:cska-septemvriysko-zname-sofia-cherno-more-varna-3-0/d:1983-05-25-18-00',target:'_blank',rel:'noopener'},'fccska.com'),'.'),
+    h('div',{class:'kv'},kv.flatMap(([k,v])=>[h('span',null,k),h('b',null,v)])));
 }
 
 
@@ -1433,9 +1479,45 @@ const ALIASES = {
     'европейско първенство 2004':'Евро 2004',
     'квалификации за еп 2012':'Квалификации за Евро 2012',
     'квалификация за евро 2012':'Квалификации за Евро 2012',
-    'квалификации за сп 1994':'Квалификации за СП САЩ ’94'
+    'квалификации за сп 1994':'Квалификации за СП САЩ’94',
+    'висша лига':'Висша лига (Англия)',
+    'висша лига (англия)':'Висша лига (Англия)',
+    '2. бундеслига':'Втора Бундеслига',
+    'бундеслига (плейоф)':'Бундеслига',
+    'в група (северозападна)':'В група',
+    'в югозападна група':'В група',
+    'югозападна в група':'В група',
+    'югоизточна трета лига':'В група',
+    'международен турнир плейстейшън 2':'Турнир Плейстейшън',
+    'турнир плейстейшън 2006':'Турнир Плейстейшън',
+    'турнир за кеш (група а)':TOUR_UCL,
+    'турнир за кеш (1-ви кръг, втора среща)':TOUR_UCL,
+    'контролна среща (2 полувремена по 15 мин.)':'Контролна среща',
+    'контролна среща (представяне на отбора)':'Контролна среща',
+    'йелен супер лига':'Суперлига на Сърбия',
+    'първа лига на сърбия и черна гора':'Суперлига на Сърбия',
+    'първа лига на югославия':'Суперлига на Сърбия',
+    'купа на българия междуобластен':'Купа на България',
+    'финал за купата на съветската армия':'Купа на Съветската армия',
+    'купа на уефа (про къп)':'Купа на УЕФА'
   }
 };
+/* Единствено число -> множествено, когато надпреварата има повече от един мач (след обединяването). */
+const TOUR_PLURAL = {
+  'Контролна среща':'Контролни срещи',
+  'Световна квалификация за Мондиал 2014':'Световни квалификации за Мондиал 2014',
+  'Световна квалификация за Мондиал 2018':'Световни квалификации за Мондиал 2018',
+  'Квалификация за Евро 2016':'Квалификации за Евро 2016',
+  'Благотворителен мач':'Благотворителни мачове'
+};
+let TOURCNT = null;
+function tourCount(name){
+  if (!TOURCNT){
+    TOURCNT = new Map();
+    realList().forEach(m => { const raw = String(m.tour||'').trim(), n = ALIASES.tour[norm(raw)] || raw; TOURCNT.set(n,(TOURCNT.get(n)||0)+1); });
+  }
+  return TOURCNT.get(name)||0;
+}
 /* Клуб с няколко имена: data/otbori.csv (Име в дневника;Клуб;Бележка). Редовете „за проверка“ се пропускат,
    докато не бъдат потвърдени. Мачовете пазят името си; обединяването е само в статистиката и логата. */
 async function loadClubs(){
@@ -1452,7 +1534,9 @@ async function loadClubs(){
 }
 function canon(kind, v){
   const raw = String(v||'').trim(), a = (ALIASES[kind]||{})[norm(raw)];
-  const name = a || raw; return { key: norm(name), name };
+  let name = a || raw;
+  if (kind==='tour' && TOUR_PLURAL[name] && tourCount(name)>1) name = TOUR_PLURAL[name];
+  return { key: norm(name), name };
 }
 const tourGroup = t => canon('tour',t).name || 'Без посочена надпревара';
 
@@ -1609,7 +1693,7 @@ function renderTeam(){
     h('div',{class:'form','aria-label':'Последните мачове'},last10.map(g=>h('span',{class:'dot '+g.res,title:fmtDate(g.m.date)+' · '+dn(g.m.home)+' '+g.m.score+' '+dn(g.m.away)},RES_BG[g.res]))),
     h('p',{class:'hint'},'Последните '+last10.length+' мача, най-новият е вдясно.'),
     h('div',{class:'kv'},
-      h('span',null,'Първи записан мач'),h('b',null,fmtDate(first.m.date)+' · '+dn(first.opp)),
+      h('span',null,'Първи мач на живо'),h('b',null,fmtDate(first.m.date)+' · '+dn(first.opp)),
       h('span',null,'Последен записан мач'),h('b',null,fmtDate(lastG.m.date)+' · '+dn(lastG.opp)),
       h('span',null,'Вкъщи'),h('b',null,sum(rec(games.filter(g=>g.home)))),
       h('span',null,'Навън'),h('b',null,sum(rec(games.filter(g=>!g.home)))))));
