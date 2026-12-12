@@ -289,7 +289,7 @@ async function makeLogo(file){
   return blobToDataURL(await shrink(file,256,'image/png'));
 }
 const hashKey = k => { let x=5381; for (const ch of k) x=((x*33)^ch.codePointAt(0))>>>0; return 'l'+x.toString(36); };
-const fmtDate = iso => iso ? iso.slice(8,10)+'.'+iso.slice(5,7)+'.'+iso.slice(0,4) : '';
+const fmtDate = iso => !iso ? '' : (iso.slice(5,7)==='00' ? iso.slice(0,4) : iso.slice(8,10)+'.'+iso.slice(5,7)+'.'+iso.slice(0,4));
 function isoOf(y,mo,d){
   y=+y; mo=+mo; d=+d;
   if (!(y>=1850 && y<=2200) || mo<1 || mo>12 || d<1 || d>31) return null;
@@ -863,9 +863,11 @@ function openNotice(text){
 const CN = { list:[], key:'', loading:false, q:'', year:'', kind:'', desc:true, open:new Set(), confirmDel:null, rev:null, ro:false, sel:'' };
 const CN_HEAD = ['Дата','Крайна дата','Вид','Изпълнител','Съпорт и гости','Събитие','Място','Град','Държава','С кого','Любопитни неща','Програма (фестивал)','Снимки'];
 const CN_KEYS = ['date','end','kind','artists','support','event','venue','city','country','with','notes','program','photos'];
+/* Концертите може да са с дата само с година (напр. 1993): пази се като 1993-00-00 и се показва „1993“. */
+function cnParseDate(s){ s = String(s||'').trim(); const m = s.match(/^(\d{4})$/); if (m && +m[1]>=1850 && +m[1]<=2200) return m[1]+'-00-00'; return parseDate(s); }
 function cnClean(o){
-  const date = parseDate(o.date); if (!date) return null;
-  const r = { id:String(o.id||('c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6))), date, end:parseDate(o.end)||'' };
+  const date = cnParseDate(o.date); if (!date) return null;
+  const r = { id:String(o.id||('c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6))), date, end:cnParseDate(o.end)||'' };
   CN_KEYS.forEach(k => { if (k!=='date' && k!=='end') r[k] = String(o[k]==null?'':o[k]).slice(0,4000); });
   r.kind = r.kind==='Фестивал' ? 'Фестивал' : 'Концерт';
   return r;
@@ -1054,8 +1056,8 @@ function cnForm(c){
     if (pending){ err.textContent = 'Изчакай снимката да се запише.'; return; }
     const o = { id: c ? c.id : '' , photos: photos.join('|') };
     CN_KEYS.forEach(k => { if (k!=='photos') o[k] = inputs[k].value.trim(); });
-    if (!parseDate(o.date)){ err.textContent = 'Попълни датата, например 15.09.1991.'; inputs.date.focus(); return; }
-    if (o.end && !parseDate(o.end)){ err.textContent = 'Крайната дата не е разпозната.'; inputs.end.focus(); return; }
+    if (!cnParseDate(o.date)){ err.textContent = 'Попълни датата, например 15.09.1991, или само годината, например 1993.'; inputs.date.focus(); return; }
+    if (o.end && !cnParseDate(o.end)){ err.textContent = 'Крайната дата не е разпозната.'; inputs.end.focus(); return; }
     if (!o.artists && !o.event){ err.textContent = 'Попълни изпълнител или събитие.'; inputs.artists.focus(); return; }
     const r = cnClean(o); saved = true; close(); cnUpsert(r); removedOrig.forEach(x => Store.photoDel(x));
   }}, h('h2',null,c?'Редакция на концерт':'Нов концерт'), grid, err,
