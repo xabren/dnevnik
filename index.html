@@ -1192,15 +1192,15 @@ function renderTiles(){
   if (isConcert()){
     const bx = $('#tiles'); bx.replaceChildren();
     const L = CN.list, u = f => new Set(L.map(f).filter(Boolean).map(norm)).size;
-    [[L.filter(c=>c.kind!=='Фестивал').length,'Концерта'],[L.filter(c=>c.kind==='Фестивал').length,'Фестивала'],[cnCounts().size,'Изпълнителя'],[u(c=>c.city),'Града'],[u(c=>c.country),'Държави']].forEach(([n,l]) => bx.append(h('div',{class:'tile'},h('b',null,String(n)),h('span',null,l))));
+    [[L.filter(c=>c.kind!=='Фестивал').length,'Концерти'],[L.filter(c=>c.kind==='Фестивал').length,'Фестивали'],[cnCounts().size,'Изпълнители'],[u(c=>c.city),'Населени места'],[u(c=>c.country),'Държави']].forEach(([n,l]) => bx.append(h('div',{class:'tile'},h('b',null,String(n)),h('span',null,l))));
     return;
   }
   const { rows, demo } = current();
   const uniq = f => new Set(rows.map(r=>norm(f(r.m))).filter(Boolean)).size;
   const t = [
-    [rows.length,'Мачове'],[new Set(rows.map(r=>r.season)).size,'Сезона'],
-    [new Set(rows.map(r=>canon('stadium',r.m.stadium).key).filter(Boolean)).size,'Стадиона'],
-    [new Set(rows.flatMap(r=>[canon('team',r.m.home).key,canon('team',r.m.away).key]).filter(Boolean)).size,'Отбора'],
+    [rows.length,'Мачове'],[new Set(rows.map(r=>r.season)).size,'Сезони'],
+    [new Set(rows.map(r=>canon('stadium',r.m.stadium).key).filter(Boolean)).size,'Стадиони'],
+    [new Set(rows.flatMap(r=>[canon('team',r.m.home).key,canon('team',r.m.away).key]).filter(Boolean)).size,'Отбори'],
     [uniq(m=>m.country),'Държави']
   ];
   const box = $('#tiles'); box.replaceChildren();
@@ -1381,8 +1381,8 @@ function firstCskaPanel(){
     ['Съдия','Кирил Харизанов'],
     ['Треньор на ЦСКА','Борис Станков'],
     ['Голмайстори',"28' Радослав Здравков (дузпа); 60' Георги Славков; 64' Георги Славков"],
-    ['ЦСКА',"1 Георги Велинов, 2 Красимир Безински, 5 Георги Димитров – Джеки, 4 Васил Тинчев, 3 Янчо Богомилов (46' Динко Димитров), 10 Пламен Марков (74' Спас Джевизов), 7 Цветан Йончев, 6 Радослав Здравков, 8 Ружди Керимов, 9 Георги Славков, 11 Стойчо Младенов"],
-    ['Черно море',"1 Борис Манолков, 6 Валери Пейчев, 2 Иван Дончев, 3 Тодор Марев, 4 Светозар Светозаров, 5 Иван Иванов, 7 Пламен Ганев, 8 Георги Кондов, 9 Георги Попов, 10 Милен Бакърджиев (48' Красимир Диамандиев), 11 Иван Войчев (74' Верони Страшников)"]
+    ['ЦСКА',"1. Георги Велинов, 2. Красимир Безински, 5. Георги Димитров – Джеки, 4. Васил Тинчев, 3. Янчо Богомилов (46' Динко Димитров), 10. Пламен Марков (74' Спас Джевизов), 7. Цветан Йончев, 6. Радослав Здравков, 8. Ружди Керимов, 9. Георги Славков, 11. Стойчо Младенов"],
+    ['Черно море',"1. Борис Манолков, 6. Валери Пейчев, 2. Иван Дончев, 3. Тодор Марев, 4. Светозар Светозаров, 5. Иван Иванов, 7. Пламен Ганев, 8. Георги Кондов, 9. Георги Попов, 10. Милен Бакърджиев (48' Красимир Диамандиев), 11. Иван Войчев (74' Верони Страшников)"]
   ];
   return h('section',{class:'panel'},h('h3',null,'Първият мач на ЦСКА (с баща ми)'),
     h('p',{class:'hint'},'Този мач не е в общата статистика, защото дневникът започва по-късно. Данни: ',h('a',{href:'https://fccska.com/game/m:cska-septemvriysko-zname-sofia-cherno-more-varna-3-0/d:1983-05-25-18-00',target:'_blank',rel:'noopener'},'fccska.com'),'.'),
