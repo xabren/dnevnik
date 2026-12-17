@@ -87,6 +87,7 @@ img.crest.plate{border-radius:50%;padding:7%;box-sizing:border-box;background:ra
 .score{font:600 28px/1 var(--display);letter-spacing:.04em;font-variant-numeric:tabular-nums;background:var(--soft);border-radius:8px;padding:6px 12px;min-width:76px;text-align:center}
 .cnt{display:inline-block;font:600 12px/1 var(--body);color:var(--mark);border:1px solid currentColor;border-radius:999px;padding:2px 6px;margin:0 6px;vertical-align:middle;font-variant-numeric:tabular-nums}
 .m-meta{color:var(--muted);font-size:14px;text-align:center}
+.tl{display:inline-block;height:20px;width:auto;max-width:34px;object-fit:contain;vertical-align:-5px;margin-right:6px;padding:2px 4px;border-radius:6px;background:#fff;border:1px solid var(--line);box-sizing:content-box}
 .m-where{text-align:center;font-size:14px;margin-top:2px}
 .m-foot{display:flex;justify-content:center;margin-top:8px}
 .link{appearance:none;background:none;border:0;color:var(--accent);font:600 14px var(--body);cursor:pointer;padding:2px 6px;text-decoration:underline}
@@ -380,6 +381,13 @@ function crest(name, iso, map){
   const words = String(name).replace(/\([^)]*\)/g,' ').split(/[\s.\-]+/).filter(w=>/[\p{L}\d]/u.test(w));
   let ini = words.length>1 ? words.slice(0,2).map(w=>[...w][0]).join('') : [...(words[0]||'?')].slice(0,3).join('');
   return h('span',{class:'crest','aria-hidden':'true',style:'background:hsl('+(hash%360)+' 42% 36%)'},ini.toUpperCase());
+}
+
+/* Лога на надпревари: файловете са в data/tours (в хранилището), ключът е каноничното име на надпреварата. */
+const TOUR_LOGOS = { 'efbet лига':'efbet-liga.svg', 'лига на конференциите':'conference-league.png' };
+function tourLogo(t){
+  const f = TOUR_LOGOS[norm(canon('tour',t).name||t||'')];
+  return f ? h('img',{class:'tl',src:'data/tours/'+f,alt:'',loading:'lazy'}) : null;
 }
 
 const DEMO = [
@@ -1287,7 +1295,7 @@ function matchCard(r, demo){
           h('div',{class:'team home'},m.home?cardName(m.home,m.date):'—',cnt(r.hn,m.home)),
           h('div',{class:'score'},m.score||'–'),
           h('div',{class:'team'},cnt(r.an,m.away),m.away?cardName(m.away,m.date):'—')),
-        meta ? h('div',{class:'m-meta'},meta) : null,
+        meta ? h('div',{class:'m-meta'},tourLogo(m.tour),meta) : null,
         where.length ? h('div',{class:'m-where'},full(where.join(', ')),m.stadium?cnt(r.stn,m.stadium):null) : null),
       h('div',{class:'slot'},crest(m.away,m.date))),
     (!open && m.notes) ? h('div',{class:'m-note'},clip(m.notes)) : null,
@@ -1879,7 +1887,7 @@ function renderFixtures(){
       renderFixtures();
     });
     box.append(h('div',{class:'fx'+(m?' seen':'')+(future?' future':'')},cb,h('span',null,fmtDate(x.date)),
-      h('span',null,h('span',{class:'sc'},(x.home||'—')+' '+(x.score||'–')+' '+(x.away||'—')),h('small',{class:'hint'},' · '+[x.tour,x.round].filter(Boolean).join(' · ')+(x.stadium?' · '+x.stadium:''))),
+      h('span',null,h('span',{class:'sc'},(x.home||'—')+' '+(x.score||'–')+' '+(x.away||'—')),h('small',{class:'hint'},' · ',tourLogo(x.tour),[x.tour,x.round].filter(Boolean).join(' · ')+(x.stadium?' · '+x.stadium:''))),
       m ? h('button',{class:'link',type:'button',onclick:()=>openInDiary(m)},'В дневника') : (future?h('small',{class:'hint'},'предстои'):null)));
   });
   box.append(h('p',{class:'hint'},'За да махнеш мач от дневника, отвори го и натисни „Изтрий“.'));
