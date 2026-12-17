@@ -384,7 +384,7 @@ function crest(name, iso, map){
 }
 
 /* Лога на надпревари: файловете са в data/tours (в хранилището), ключът е каноничното име на надпреварата. */
-const TOUR_LOGOS = { 'efbet лига':'efbet-liga.svg', 'лига на конференциите':'conference-league.png' };
+const TOUR_LOGOS = { 'efbet лига':'efbet-liga.svg', 'лига на конференциите':'conference-league.png', 'купа на българия':'kupa-na-balgariya.png', 'шампионска лига':'champions-league.png' };
 function tourLogo(t){
   const f = TOUR_LOGOS[norm(canon('tour',t).name||t||'')];
   return f ? h('img',{class:'tl',src:'data/tours/'+f,alt:'',loading:'lazy'}) : null;
