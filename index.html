@@ -1859,13 +1859,18 @@ function renderFixtures(){
   if (FX.state==='loading' || FX.state==='idle'){ box.append(h('p',{class:'note'},'Зареждам списъка с мачове…')); return; }
   if (FX.state==='err'){ box.append(h('div',{class:'note'},'Не успях да заредя data/fixtures.json ('+FX.err+'). Ако отваряш страницата като файл от компютъра, отвори я през адреса в GitHub Pages.')); return; }
   if (!S.loaded){ box.append(h('p',{class:'note'},(S.mode==='connect'||S.mode==='dbx-connect')?'Първо свържи папката или Dropbox от раздел „Дневник“.':'Зареждам…')); return; }
-  const list = FX.data.matches;
+  const all = FX.data.matches;
+  const list = all;
   if (!list.length){ box.append(h('div',{class:'note'},'Списъкът за сезон '+FX.data.season+' още е празен. Пълни се от краулера за fccska.com във файла data/fixtures.json.')); return; }
   const today = new Date(), iso = today.getFullYear()+'-'+pad(today.getMonth()+1)+'-'+pad(today.getDate());
-  const seen = list.filter(x=>fxSeen(x)).length;
+  const years = [...new Set(all.map(x=>x.date.slice(0,4)))].sort();
+  if (!years.includes(S.fxYear)) S.fxYear = years.includes(iso.slice(0,4)) ? iso.slice(0,4) : years[0];
+  const ylist = all.filter(x=>x.date.slice(0,4)===S.fxYear);
+  const seen = ylist.filter(x=>fxSeen(x)).length;
   box.append(h('h2',{style:'font-size:22px;margin-bottom:4px'},'Сезон '+FX.data.season),
-    h('p',{class:'hint'},'Отметни мача, на който си бил: отваря се формата с попълнените данни, а след запис мачът влиза в дневника и в статистиката. Отметнати: '+seen+' от '+list.length+'.'+(FX.data.updated?' Списъкът е обновен на '+fmtDate(FX.data.updated)+'.':'')));
-  list.forEach(x => {
+    h('div',{class:'pills',role:'group','aria-label':'Година'},years.map(y=>h('button',{class:'pill',type:'button','aria-pressed':y===S.fxYear?'true':'false',onclick:()=>{ S.fxYear=y; renderFixtures(); }},y))),
+    h('p',{class:'hint'},'Отметни мача, на който си бил: отваря се формата с попълнените данни, а след запис мачът влиза в дневника и в статистиката. Отметнати през '+S.fxYear+': '+seen+' от '+ylist.length+'.'+(FX.data.updated?' Списъкът е обновен на '+fmtDate(FX.data.updated)+'.':'')));
+  ylist.forEach(x => {
     const m = fxSeen(x), future = x.date>iso;
     const cb = h('input',{type:'checkbox','aria-label':'Бях на този мач',checked:!!m,disabled:future&&!m});
     cb.addEventListener('change', () => {
