@@ -962,7 +962,7 @@ function cnProgram(text){
 }
 /* Ако за изпълнителя има няколко логота (Име.png, Име 2.png, Име 3.png), всеки негов концерт получава следващото по ред. */
 function cnLogoName(c, main, counts){
-  if (c.kind==='Фестивал') return c.event || main;
+  if (c.kind==='Фестивал'){ const ev = c.event || main, y = String(c.date||'').slice(0,4); return (y && ev && CL().has(norm(ev+' '+y))) ? ev+' '+y : ev; }
   if (!main) return main;
   const vs = [main];
   for (let i=2; i<=8 && CL().has(norm(main+' '+i)); i++) vs.push(main+' '+i);
