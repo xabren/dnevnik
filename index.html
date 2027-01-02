@@ -363,7 +363,8 @@ function crest(name, iso, map){
   const k = norm(name); if (!k) return null;
   const BAD = /[\\/:*?"<>|]/g;
   const look = kk => M.get(kk) || M.get(kk.replace(BAD,'')) || M.get(kk.replace(BAD,'_')) || M.get(kk.replace(BAD,' ').replace(/\s+/g,' ').trim());
-  const era = iso && ERA_LOGOS.find(e => norm(e.team)===k && iso<=e.to);
+  const ageBase = norm(String(name).replace(/\s*\((младежи|юноши|девойки|жени|олимпийски)[^)]*\)/i,' ').replace(/\s+u\d{2}\b/i,' '));
+  const era = iso && ERA_LOGOS.find(e => iso<=e.to && (norm(e.team)===k || (!look(k) || ageBase!==k) && norm(e.team)===ageBase));
   let file = (era && look(norm(era.logo))) || look(k) || look(norm(canon('team',name).name));
   if (!file){
     const strip = x => norm(x).replace(/\(.*?\)/g,' ').replace(/\s+(ii|iii|u\d{2})\b/g,' ').replace(/\s+/g,' ').trim();
